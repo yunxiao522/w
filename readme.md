@@ -5,10 +5,11 @@
 本文描述四种相关能力：
 
 - 原生 W 运行时运行 `.w` 后缀的 W 语言可运行文本。
-- W 运行时可直接使用 `.logic` 后缀的逻辑运行文本。
 - `.w` 文本可内嵌原生机器码，并由 W 文本调用。
 - 运行时可将原生机器码作为独立输入加载并运行。
 - W 运行时将输入数据交给 `.w` 文本，由文本根据数据调整处理方式。
+
+仓库中的 `logic/` 目录用于归档逻辑相关文本。
 
 ## 运行方式
 
@@ -17,50 +18,6 @@
 原生 W 语言运行时是以原生机器码形式运行的 W 语言运行时，并支持运行以 `.w` 为后缀的 W 语言可运行文本。本声明不限定文本的内容、用途、行为或结果，也不规定运行时如何处理文本。
 
 W 语言定义和 `.w` 源文本本身不是可执行程序，也不会自行变成可运行的 W 程序。首次运行前，必须先构建出一个能由目标平台现有执行环境启动的 W 运行时，例如使用已有宿主语言实现并编译为本机程序；该运行时再加载并执行 `.w` 文本。若之后要用 W 实现运行时或编译器，仍需先行实现来引导构建，不能依赖尚不存在的 W 运行时启动自身。
-
-### `.logic` 逻辑运行文本
-
-`.logic` 后缀用于逻辑运行文本。**直接逻辑运行模式**是由调用方启动已构建的 W 运行时，并将 `.logic` 文件作为运行输入；运行时识别该类型后直接读取并运行其逻辑文本，无需先转换为 `.w` 文件，也不是由操作系统直接执行 `.logic` 文件。
-
-此模式的预期流程如下：
-
-1. 调用方启动 W 运行时，并提供 `.logic` 文件。
-2. W 运行时识别 `.logic` 输入，按逻辑运行模式加载文本。
-3. 运行时依据该文本定义的逻辑执行，并向调用方返回结果或错误。
-
-建议的调用接口形式为：
-
-```text
-<W 运行时可执行文件> <.logic 文件路径>
-```
-
-其中 `.logic` 文件路径作为运行输入交给 W 运行时，而不是交给操作系统直接执行。运行时应依据文件类型选择逻辑运行路径，直接读取该文件，不要求先生成或转换成 `.w` 文件。上面的占位格式用于说明调用约定，不是当前可执行命令。
-
-此约定定义目标运行方式，不表示仓库已经具备可执行的 W 运行时。以下定义一个最小的 `.logic` 布尔表达式子集，作为逻辑运行的起点；当前仓库没有实现运行时，因此尚不能实际运行该文件。
-
-#### 布尔表达式语法与求值
-
-一个 `.logic` 文件由一个布尔表达式组成，空白字符用于分隔词法单元。最小语法如下：
-
-```text
-expression  := or_expr
-or_expr     := and_expr ( "||" and_expr )*
-and_expr    := unary_expr ( "&&" unary_expr )*
-unary_expr  := "!" unary_expr | primary
-primary     := "true" | "false" | "(" expression ")"
-```
-
-`!`（逻辑非）的优先级高于 `&&`（逻辑与），`&&` 高于 `||`（逻辑或）；同级二元运算从左向右结合，括号可显式改变分组。操作数和结果均为布尔值，不进行数字、字符串等值的真假转换。`!x` 对布尔值取反；`x && y` 在两侧均为 `true` 时为 `true`；`x || y` 在至少一侧为 `true` 时为 `true`。
-
-求值按从左到右的短路规则进行：`false && y` 不计算 `y`，`true || y` 不计算 `y`。直接运行器的处理阶段为：读取 `.logic` 文本、切分词法单元、按优先级解析为表达式树、检查语法后求值，并输出 `true` 或 `false`。文件读取失败或表达式非法时，应给出错误而不是伪造结果。上面的语法只含纯布尔表达式，没有变量、函数、I/O 或副作用；因此短路不会跳过副作用，但仍决定表达式求值路径。
-
-示例：
-
-```logic
-true && (!false || false)
-```
-
-该表达式的结果为 `true`。这只是建议的最小逻辑子集，不等同于完整 W 语言语法，也不构成硬实时保证；硬实时仍需对运行时、输入规模和目标平台做最坏执行时间分析。
 
 ### 单次执行与再次调用
 
@@ -97,7 +54,7 @@ true && (!false || false)
 
 ### 可直接运行性
 
-这种方式在设计上可行：由已启动的 W 运行时读取 `.w` 文本、传入数据并运行。它不是操作系统直接执行 `.w` 文件；实际运行还依赖已实现的运行时、明确的文本格式和入口契约。当前仓库只有需求文档，尚不能实际验证。
+这种方式在设计上可行：由已启动的 W 运行时读取 `.w` 文本、传入数据并运行。它不是操作系统直接执行 `.w` 文件；实际运行依赖运行时实现、明确的文本格式和入口契约。
 
 ## 实时与硬实时运行
 
@@ -109,8 +66,6 @@ W 运行时直接执行 `.w` 文本，并不自动意味着流式、实时或硬
 - 可按需定义受约束的实时语言子集和专用运行时，不必假定所有 W 程序都满足硬实时要求。
 
 本文目前不声明 W 支持流式、实时或硬实时运行；相关目标和保证范围尚未确定。
-
-硬实时相关的后续设计文档归档在 `logic/hard-real-time/` 目录。
 
 ## 跨平台与处理器架构要点
 
@@ -173,12 +128,6 @@ W 运行时直接执行 `.w` 文本，并不自动意味着流式、实时或硬
 - [Microsoft PE/COFF 格式](https://learn.microsoft.com/en-us/windows/win32/debug/pe-format)
 - [Apple Mach-O 运行时架构](https://developer.apple.com/library/archive/documentation/DeveloperTools/Conceptual/MachOTopics/0-Introduction/introduction.html)
 - [RISC-V ELF psABI](https://github.com/riscv-non-isa/riscv-elf-psabi-doc)
-
-以下资料用于参考逻辑运算语义、运算符优先级以及词法分析和表达式树的实现流程；本文定义的布尔子集是 W 项目的建议，不直接照搬其他语言的类型转换规则：
-
-- [MDN：逻辑与（`&&`）](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Operators/Logical_AND) 与 [逻辑或（`||`）](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Operators/Logical_OR)：短路求值及逻辑运算示例。
-- [MDN：运算符优先级](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Operators/Operator_precedence)：优先级与结合性如何决定表达式分组。
-- [LLVM Kaleidoscope：词法分析](https://llvm.org/docs/tutorial/MyFirstLanguageFrontend/LangImpl01.html) 与 [解析器和 AST](https://llvm.org/docs/tutorial/MyFirstLanguageFrontend/LangImpl02.html)：将文本处理为词法单元、表达式树，再交由后续阶段处理的实现示例。
 
 ## 文档维护
 
