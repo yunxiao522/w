@@ -1,1 +1,1 @@
-true && (!false || false)
+runtime_is_w && program_is_w && (direct_logic_run && this_run_counts_once) && run_count_is_six

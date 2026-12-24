@@ -1,0 +1,69 @@
+Start testing: Dec 25 01:59 CST
+----------------------------------------------------------
+1/4 Testing: logic_valid_expression
+1/4 Test: logic_valid_expression
+Command: "/mnt/j/object/w/tool/build/tool" "/mnt/j/object/w/tool/../logic/hard-real-time/hard_real_time.logic"
+Directory: /mnt/j/object/w/tool/build
+"logic_valid_expression" start time: Dec 25 01:59 CST
+Output:
+----------------------------------------------------------
+true
+<end of output>
+Test time =   0.01 sec
+----------------------------------------------------------
+Test Pass Reason:
+Required regular expression found. Regex=[true]
+"logic_valid_expression" end time: Dec 25 01:59 CST
+"logic_valid_expression" time elapsed: 00:00:00
+----------------------------------------------------------
+
+2/4 Testing: logic_operator_precedence
+2/4 Test: logic_operator_precedence
+Command: "/mnt/j/object/w/tool/build/tool" "/mnt/j/object/w/tool/tests/precedence.logic"
+Directory: /mnt/j/object/w/tool/build
+"logic_operator_precedence" start time: Dec 25 01:59 CST
+Output:
+----------------------------------------------------------
+false
+<end of output>
+Test time =   0.01 sec
+----------------------------------------------------------
+Test Pass Reason:
+Required regular expression found. Regex=[false]
+"logic_operator_precedence" end time: Dec 25 01:59 CST
+"logic_operator_precedence" time elapsed: 00:00:00
+----------------------------------------------------------
+
+3/4 Testing: logic_invalid_expression
+3/4 Test: logic_invalid_expression
+Command: "/mnt/j/object/w/tool/build/tool" "/mnt/j/object/w/tool/tests/invalid.logic"
+Directory: /mnt/j/object/w/tool/build
+"logic_invalid_expression" start time: Dec 25 01:59 CST
+Output:
+----------------------------------------------------------
+/mnt/j/object/w/tool/tests/invalid.logic: expected 'true', 'false', or '(' at byte 8
+<end of output>
+Test time =   0.01 sec
+----------------------------------------------------------
+Test Passed.
+"logic_invalid_expression" end time: Dec 25 01:59 CST
+"logic_invalid_expression" time elapsed: 00:00:00
+----------------------------------------------------------
+
+4/4 Testing: logic_missing_argument
+4/4 Test: logic_missing_argument
+Command: "/mnt/j/object/w/tool/build/tool"
+Directory: /mnt/j/object/w/tool/build
+"logic_missing_argument" start time: Dec 25 01:59 CST
+Output:
+----------------------------------------------------------
+usage: /mnt/j/object/w/tool/build/tool <logic-file>
+<end of output>
+Test time =   0.00 sec
+----------------------------------------------------------
+Test Passed.
+"logic_missing_argument" end time: Dec 25 01:59 CST
+"logic_missing_argument" time elapsed: 00:00:00
+----------------------------------------------------------
+
+End testing: Dec 25 01:59 CST

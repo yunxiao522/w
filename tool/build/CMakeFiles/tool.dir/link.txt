@@ -1,0 +1,1 @@
+/usr/bin/cc -O3 -DNDEBUG -Wl,--dependency-file=CMakeFiles/tool.dir/link.d CMakeFiles/tool.dir/main.c.o -o tool
