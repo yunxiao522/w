@@ -29,18 +29,38 @@ On Windows with a Visual Studio generator:
 ```
 
 Boolean files may use `true`, `false`, `!`, `&&`, `||`, parentheses, and the
-named inputs shown in the hard-real-time example. Arithmetic files begin with
-`calc` followed by an expression using numeric literals, unary `+`/`-`,
-parentheses, and `+`, `-`, `*`, `/`. Multiplication and division take precedence
-over addition and subtraction; arithmetic results use floating-point numbers.
-For example:
+named inputs shown in the hard-real-time example. The arithmetic calculator file declares its operands, a per-run count, and
+output fields:
+
+```text
+input left operator right
+calculate left operator right
+count 1
+output result calculations
+```
+
+Pass numeric operands and one of `+`, `-`, `*`, `/` through named inputs:
+
+```sh
+./tool/build/tool logic/calculation/arithmetic.logic left=12 'operator=*' right=3
+```
+
+This prints `result=36 calculations=1`. The count is declared by the text and
+applies to each successful run; it is not a cumulative count persisted across
+executions.
+
+Arithmetic expressions begin with `calc` and use numeric literals, unary
+`+`/`-`, parentheses, and `+`, `-`, `*`, `/`. Multiplication and division take
+precedence over addition and subtraction; arithmetic results use
+floating-point numbers. For example:
 
 ```text
 calc (12 + 8) * 3 / 2 - 5
 ```
 
-The program prints the resulting number for arithmetic expressions and
-`true`/`false` for boolean expressions. Division by zero, invalid syntax, and
-file errors are reported to stderr with a non-zero exit status. Empty files
-produce no output. This runtime does not execute native machine code embedded
-in a `.logic` file and is not a general W runtime for `.w` files.
+The program prints the result and calculation count for arithmetic expressions,
+and `true`/`false` for boolean expressions. Division by zero, invalid syntax,
+missing inputs, and file errors are reported to stderr with a non-zero exit
+status. Empty files produce no output. This runtime does not execute native
+machine code embedded in a `.logic` file and is not a general W runtime for
+`.w` files.

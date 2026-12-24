@@ -122,12 +122,108 @@ if(BUILD_TESTING)
     )
 
     add_test(
-        NAME arithmetic_expression
+        NAME arithmetic_data_addition
+        COMMAND $<TARGET_FILE:tool>
+            "${CMAKE_CURRENT_SOURCE_DIR}/../logic/calculation/arithmetic.logic"
+            left=12
+            operator=+
+            right=30
+    )
+    set_tests_properties(arithmetic_data_addition PROPERTIES
+        PASS_REGULAR_EXPRESSION "result=42 calculations=1"
+    )
+
+    add_test(
+        NAME arithmetic_data_subtraction
+        COMMAND $<TARGET_FILE:tool>
+            "${CMAKE_CURRENT_SOURCE_DIR}/../logic/calculation/arithmetic.logic"
+            left=42
+            operator=-
+            right=12
+    )
+    set_tests_properties(arithmetic_data_subtraction PROPERTIES
+        PASS_REGULAR_EXPRESSION "result=30 calculations=1"
+    )
+
+    add_test(
+        NAME arithmetic_data_multiplication
+        COMMAND $<TARGET_FILE:tool>
+            "${CMAKE_CURRENT_SOURCE_DIR}/../logic/calculation/arithmetic.logic"
+            left=7
+            operator=*
+            right=6
+    )
+    set_tests_properties(arithmetic_data_multiplication PROPERTIES
+        PASS_REGULAR_EXPRESSION "result=42 calculations=1"
+    )
+
+    add_test(
+        NAME arithmetic_data_division
+        COMMAND $<TARGET_FILE:tool>
+            "${CMAKE_CURRENT_SOURCE_DIR}/../logic/calculation/arithmetic.logic"
+            left=84
+            operator=/
+            right=2
+    )
+    set_tests_properties(arithmetic_data_division PROPERTIES
+        PASS_REGULAR_EXPRESSION "result=42 calculations=1"
+    )
+
+    add_test(
+        NAME arithmetic_data_division_by_zero
+        COMMAND $<TARGET_FILE:tool>
+            "${CMAKE_CURRENT_SOURCE_DIR}/../logic/calculation/arithmetic.logic"
+            left=12
+            operator=/
+            right=0
+    )
+    set_tests_properties(arithmetic_data_division_by_zero PROPERTIES
+        WILL_FAIL TRUE
+    )
+
+    add_test(
+        NAME arithmetic_data_requires_inputs
         COMMAND $<TARGET_FILE:tool>
             "${CMAKE_CURRENT_SOURCE_DIR}/../logic/calculation/arithmetic.logic"
     )
-    set_tests_properties(arithmetic_expression PROPERTIES
-        PASS_REGULAR_EXPRESSION "^25"
+    set_tests_properties(arithmetic_data_requires_inputs PROPERTIES
+        WILL_FAIL TRUE
+    )
+
+    add_test(
+        NAME arithmetic_data_requires_count_rule
+        COMMAND $<TARGET_FILE:tool>
+            "${CMAKE_CURRENT_SOURCE_DIR}/tests/arithmetic_missing_count.logic"
+            left=12
+            operator=+
+            right=30
+    )
+    set_tests_properties(arithmetic_data_requires_count_rule PROPERTIES
+        WILL_FAIL TRUE
+    )
+
+    add_test(
+        NAME arithmetic_data_requires_input_declaration
+        COMMAND $<TARGET_FILE:tool>
+            "${CMAKE_CURRENT_SOURCE_DIR}/tests/arithmetic_missing_input.logic"
+            left=12
+            operator=+
+            right=30
+    )
+    set_tests_properties(arithmetic_data_requires_input_declaration PROPERTIES
+        WILL_FAIL TRUE
+    )
+
+    add_test(
+        NAME arithmetic_data_requires_output_rule
+        COMMAND $<TARGET_FILE:tool>
+            "${CMAKE_CURRENT_SOURCE_DIR}/tests/arithmetic_missing_output.logic"
+            left=12
+            operator=+
+            right=30
+    )
+    set_tests_properties(arithmetic_data_requires_output_rule PROPERTIES
+        WILL_FAIL TRUE
     )
 
     add_test(
@@ -136,7 +232,7 @@ if(BUILD_TESTING)
             "${CMAKE_CURRENT_SOURCE_DIR}/tests/arithmetic_precedence.logic"
     )
     set_tests_properties(arithmetic_operator_precedence PROPERTIES
-        PASS_REGULAR_EXPRESSION "^14"
+        PASS_REGULAR_EXPRESSION "result=14 calculations=1"
     )
 
     add_test(

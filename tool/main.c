@@ -15,11 +15,17 @@ typedef struct {
     bool direct_logic_run;
     bool this_run_counts_once;
     unsigned long long run_count;
+    double left;
+    double right;
+    char arithmetic_operator;
     bool has_runtime_is_w;
     bool has_program_is_w;
     bool has_direct_logic_run;
     bool has_this_run_counts_once;
     bool has_run_count;
+    bool has_left;
+    bool has_right;
+    bool has_arithmetic_operator;
 } LogicInputs;
 
 typedef struct {
@@ -394,6 +400,64 @@ static bool parse_arithmetic_expression(Parser *parser, double *value)
     }
 }
 
+static bool expect_word(Parser *parser, const char *word)
+{
+    skip_whitespace(parser);
+    if (!consume_literal(parser, word) ||
+        (parser->position < parser->length &&
+         !isspace((unsigned char)parser->input[parser->position]))) {
+        return set_error(parser, "unexpected calculation directive");
+    }
+    return true;
+}
+
+static bool parse_data_calculation(Parser *parser, size_t *calculation_count)
+{
+    if (!expect_word(parser, "left") ||
+        !expect_word(parser, "operator") ||
+        !expect_word(parser, "right") ||
+        !expect_word(parser, "calculate") ||
+        !expect_word(parser, "left") ||
+        !expect_word(parser, "operator") ||
+        !expect_word(parser, "right") ||
+        !expect_word(parser, "count")) {
+        return false;
+    }
+
+    skip_whitespace(parser);
+    size_t count_start = parser->position;
+    while (parser->position < parser->length &&
+           isdigit((unsigned char)parser->input[parser->position])) {
+        parser->position++;
+    }
+    if (parser->position == count_start) {
+        return set_error(parser, "count must be a positive integer");
+    }
+
+    errno = 0;
+    char *end;
+    unsigned long long parsed_count =
+        strtoull(parser->input + count_start, &end, 10);
+    if (errno == ERANGE ||
+        (size_t)(end - parser->input) != parser->position ||
+        parsed_count == 0 || parsed_count > (unsigned long long)SIZE_MAX) {
+        return set_error(parser, "count must be a positive integer");
+    }
+    *calculation_count = (size_t)parsed_count;
+
+    if (!expect_word(parser, "output") ||
+        !expect_word(parser, "result") ||
+        !expect_word(parser, "calculations")) {
+        return false;
+    }
+
+    skip_whitespace(parser);
+    if (parser->position != parser->length) {
+        return set_error(parser, "unexpected trailing input");
+    }
+    return true;
+}
+
 static bool read_file(const char *path, char **contents, size_t *length)
 {
     FILE *file = fopen(path, "rb");
@@ -511,13 +575,110 @@ static bool parse_boolean_input(const char *assignment, const char *value,
     return true;
 }
 
+static bool parse_calculation_input(const char *assignment, const char *value,
+                                    size_t name_length, LogicInputs *inputs)
+{
+    if (name_length == sizeof("operator") - 1 &&
+        memcmp(assignment, "operator", name_length) == 0) {
+        if (inputs->has_arithmetic_operator) {
+            fprintf(stderr, "duplicate input: operator\n");
+            return false;
+        }
+        if (value[0] == '\0' || value[1] != '\0' ||
+            strchr("+-*/", value[0]) == NULL) {
+            fprintf(stderr, "operator must be one of '+', '-', '*', '/': %s\n",
+                    assignment);
+            return false;
+        }
+        inputs->arithmetic_operator = value[0];
+        inputs->has_arithmetic_operator = true;
+        return true;
+    }
+
+    double parsed_value;
+    bool is_left = name_length == sizeof("left") - 1 &&
+                   memcmp(assignment, "left", name_length) == 0;
+    bool is_right = name_length == sizeof("right") - 1 &&
+                    memcmp(assignment, "right", name_length) == 0;
+    if (!is_left && !is_right) {
+        return false;
+    }
+    if ((is_left && inputs->has_left) || (is_right && inputs->has_right)) {
+        fprintf(stderr, "duplicate input: %.*s\n", (int)name_length, assignment);
+        return false;
+    }
+
+    errno = 0;
+    char *end;
+    parsed_value = strtod(value, &end);
+    if (value == end || *end != '\0' || errno == ERANGE ||
+        !isfinite(parsed_value)) {
+        fprintf(stderr, "input must be a finite number: %s\n", assignment);
+        return false;
+    }
+
+    if (is_left) {
+        inputs->left = parsed_value;
+        inputs->has_left = true;
+    } else {
+        inputs->right = parsed_value;
+        inputs->has_right = true;
+    }
+    return true;
+}
+
+static bool is_calculation_input_name(const char *assignment,
+                                     size_t name_length)
+{
+    return (name_length == sizeof("left") - 1 &&
+            memcmp(assignment, "left", name_length) == 0) ||
+           (name_length == sizeof("operator") - 1 &&
+            memcmp(assignment, "operator", name_length) == 0) ||
+           (name_length == sizeof("right") - 1 &&
+            memcmp(assignment, "right", name_length) == 0);
+}
+
+static bool calculate(double left, char operation, double right,
+                      double *result, const char **error_message)
+{
+    if (operation == '/' && right == 0.0) {
+        *error_message = "division by zero";
+        return false;
+    }
+
+    switch (operation) {
+    case '+':
+        *result = left + right;
+        break;
+    case '-':
+        *result = left - right;
+        break;
+    case '*':
+        *result = left * right;
+        break;
+    case '/':
+        *result = left / right;
+        break;
+    default:
+        *error_message = "unsupported operator";
+        return false;
+    }
+
+    if (!isfinite(*result)) {
+        *error_message = "arithmetic result is out of range";
+        return false;
+    }
+    return true;
+}
+
 int main(int argc, char **argv)
 {
-    if (argc < 2 || argc > 7) {
+    if (argc < 2 || argc > 10) {
         fprintf(stderr,
                 "usage: %s <logic-file> [runtime_is_w=true|false] "
                 "[program_is_w=true|false] [direct_logic_run=true|false] "
-                "[this_run_counts_once=true|false] [run_count=<integer>]\n",
+                "[this_run_counts_once=true|false] [run_count=<integer>] "
+                "[left=<number>] [operator=+|-|*|/] [right=<number>]\n",
                 argv[0]);
         return 2;
     }
@@ -560,6 +721,11 @@ int main(int argc, char **argv)
             }
             inputs.run_count = run_count;
             inputs.has_run_count = true;
+        } else if (is_calculation_input_name(assignment, name_length)) {
+            if (!parse_calculation_input(assignment, value, name_length,
+                                         &inputs)) {
+                return 2;
+            }
         } else if (!parse_boolean_input(assignment, value, name_length,
                                        &inputs)) {
             return 2;
@@ -589,15 +755,58 @@ int main(int argc, char **argv)
     }
 
     bool arithmetic_mode = false;
-    if (consume_literal(&parser, "calc") &&
+    bool data_calculation_mode = false;
+    size_t directive_start = parser.position;
+    if (consume_literal(&parser, "input") &&
         parser.position < parser.length &&
         isspace((unsigned char)parser.input[parser.position])) {
-        arithmetic_mode = true;
+        data_calculation_mode = true;
     } else {
-        parser.position = 0;
+        parser.position = directive_start;
+        if (consume_literal(&parser, "calc") &&
+            parser.position < parser.length &&
+            isspace((unsigned char)parser.input[parser.position])) {
+            arithmetic_mode = true;
+        } else {
+            parser.position = 0;
+        }
     }
 
     bool parsed;
+    if (data_calculation_mode) {
+        size_t calculation_count;
+        parsed = parse_data_calculation(&parser, &calculation_count);
+        if (!parsed) {
+            fprintf(stderr, "%s: %s at byte %zu\n",
+                    argv[1], parser.error_message, parser.error_position);
+            free(contents);
+            return 1;
+        }
+        if (!inputs.has_left || !inputs.has_arithmetic_operator ||
+            !inputs.has_right) {
+            fprintf(stderr,
+                    "%s: data calculation requires left, operator, and right inputs\n",
+                    argv[1]);
+            free(contents);
+            return 1;
+        }
+        double result;
+        const char *error_message = NULL;
+        if (!calculate(inputs.left, inputs.arithmetic_operator, inputs.right,
+                       &result, &error_message)) {
+            fprintf(stderr, "%s: %s\n", argv[1], error_message);
+            free(contents);
+            return 1;
+        }
+        free(contents);
+        if (printf("result=%.15g calculations=%zu\n", result,
+                   calculation_count) < 0) {
+            perror("stdout");
+            return 1;
+        }
+        return 0;
+    }
+
     if (arithmetic_mode) {
         double result;
         parsed = parse_arithmetic_expression(&parser, &result);
@@ -614,7 +823,7 @@ int main(int argc, char **argv)
             return 1;
         }
         free(contents);
-        if (printf("%.15g\n", result) < 0) {
+        if (printf("result=%.15g calculations=1\n", result) < 0) {
             perror("stdout");
             return 1;
         }

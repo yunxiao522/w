@@ -1,1 +1,4 @@
-calc (12 + 8) * 3 / 2 - 5
+input left operator right
+calculate left operator right
+count 1
+output result calculations
