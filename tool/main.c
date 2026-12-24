@@ -1,8 +1,6 @@
 #include <ctype.h>
-<<<<<<< HEAD
-=======
 #include <errno.h>
->>>>>>> feature/logic_hard-real—time
+#include <math.h>
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -12,8 +10,6 @@
 #define MAX_PAREN_DEPTH 256
 
 typedef struct {
-<<<<<<< HEAD
-=======
     bool runtime_is_w;
     bool program_is_w;
     bool direct_logic_run;
@@ -27,17 +23,13 @@ typedef struct {
 } LogicInputs;
 
 typedef struct {
->>>>>>> feature/logic_hard-real—time
     const char *input;
     size_t length;
     size_t position;
     size_t parenthesis_depth;
     size_t error_position;
     const char *error_message;
-<<<<<<< HEAD
-=======
     const LogicInputs *inputs;
->>>>>>> feature/logic_hard-real—time
 } Parser;
 
 static bool set_error(Parser *parser, const char *message)
@@ -88,15 +80,6 @@ static bool parse_primary(Parser *parser, bool evaluate, bool *value)
 {
     skip_whitespace(parser);
 
-<<<<<<< HEAD
-    if (consume_literal(parser, "true")) {
-        *value = evaluate;
-        return true;
-    }
-    if (consume_literal(parser, "false")) {
-        *value = false;
-        return true;
-=======
     if (parser->position < parser->length &&
         (isalpha((unsigned char)parser->input[parser->position]) ||
          parser->input[parser->position] == '_')) {
@@ -167,8 +150,8 @@ static bool parse_primary(Parser *parser, bool evaluate, bool *value)
 
         parser->position = start;
         return set_error(parser, "unknown identifier");
->>>>>>> feature/logic_hard-real—time
     }
+
     if (consume_character(parser, '(')) {
         if (parser->parenthesis_depth == MAX_PAREN_DEPTH) {
             return set_error(parser, "maximum parenthesis nesting exceeded");
@@ -189,7 +172,7 @@ static bool parse_primary(Parser *parser, bool evaluate, bool *value)
         return true;
     }
 
-    return set_error(parser, "expected 'true', 'false', or '('");
+    return set_error(parser, "expected 'true', 'false', identifier, or '('");
 }
 
 static bool parse_unary(Parser *parser, bool evaluate, bool *value)
@@ -224,10 +207,7 @@ static bool parse_and(Parser *parser, bool evaluate, bool *value)
         if (!consume_literal(parser, "&&")) {
             return true;
         }
-<<<<<<< HEAD
-=======
 
->>>>>>> feature/logic_hard-real—time
         bool evaluate_right = evaluate && *value;
         if (!parse_unary(parser, evaluate_right, &right)) {
             return false;
@@ -250,10 +230,7 @@ static bool parse_or(Parser *parser, bool evaluate, bool *value)
         if (!consume_literal(parser, "||")) {
             return true;
         }
-<<<<<<< HEAD
-=======
 
->>>>>>> feature/logic_hard-real—time
         bool evaluate_right = evaluate && !*value;
         if (!parse_and(parser, evaluate_right, &right)) {
             return false;
@@ -267,6 +244,154 @@ static bool parse_or(Parser *parser, bool evaluate, bool *value)
 static bool parse_expression(Parser *parser, bool evaluate, bool *value)
 {
     return parse_or(parser, evaluate, value);
+}
+
+static bool parse_arithmetic_expression(Parser *parser, double *value);
+
+static bool parse_arithmetic_primary(Parser *parser, double *value)
+{
+    skip_whitespace(parser);
+
+    if (consume_character(parser, '(')) {
+        if (parser->parenthesis_depth == MAX_PAREN_DEPTH) {
+            return set_error(parser, "maximum parenthesis nesting exceeded");
+        }
+
+        parser->parenthesis_depth++;
+        bool parsed = parse_arithmetic_expression(parser, value);
+        if (parsed && !consume_character(parser, ')')) {
+            parsed = set_error(parser, "expected ')'");
+        }
+        parser->parenthesis_depth--;
+        return parsed;
+    }
+
+    size_t start = parser->position;
+    bool has_digits = false;
+    while (parser->position < parser->length &&
+           isdigit((unsigned char)parser->input[parser->position])) {
+        parser->position++;
+        has_digits = true;
+    }
+    if (parser->position < parser->length &&
+        parser->input[parser->position] == '.') {
+        parser->position++;
+        while (parser->position < parser->length &&
+               isdigit((unsigned char)parser->input[parser->position])) {
+            parser->position++;
+            has_digits = true;
+        }
+    }
+    if (!has_digits) {
+        parser->position = start;
+        return set_error(parser, "expected a number or '('");
+    }
+    if (parser->position < parser->length &&
+        (parser->input[parser->position] == 'e' ||
+         parser->input[parser->position] == 'E')) {
+        parser->position++;
+        if (parser->position < parser->length &&
+            (parser->input[parser->position] == '+' ||
+             parser->input[parser->position] == '-')) {
+            parser->position++;
+        }
+        size_t exponent_start = parser->position;
+        while (parser->position < parser->length &&
+               isdigit((unsigned char)parser->input[parser->position])) {
+            parser->position++;
+        }
+        if (parser->position == exponent_start) {
+            return set_error(parser, "expected exponent digits");
+        }
+    }
+
+    char *end;
+    errno = 0;
+    double number = strtod(parser->input + start, &end);
+    if ((size_t)(end - parser->input) != parser->position ||
+        errno == ERANGE || !isfinite(number)) {
+        return set_error(parser, "number is out of range");
+    }
+    *value = number;
+    return true;
+}
+
+static bool parse_arithmetic_unary(Parser *parser, double *value)
+{
+    bool negative = false;
+    skip_whitespace(parser);
+    while (parser->position < parser->length &&
+           (parser->input[parser->position] == '+' ||
+            parser->input[parser->position] == '-')) {
+        if (parser->input[parser->position] == '-') {
+            negative = !negative;
+        }
+        parser->position++;
+        skip_whitespace(parser);
+    }
+
+    if (!parse_arithmetic_primary(parser, value)) {
+        return false;
+    }
+    if (negative) {
+        *value = -*value;
+    }
+    return true;
+}
+
+static bool parse_arithmetic_product(Parser *parser, double *value)
+{
+    if (!parse_arithmetic_unary(parser, value)) {
+        return false;
+    }
+
+    for (;;) {
+        skip_whitespace(parser);
+        if (parser->position == parser->length ||
+            (parser->input[parser->position] != '*' &&
+             parser->input[parser->position] != '/')) {
+            return true;
+        }
+
+        char operation = parser->input[parser->position++];
+        double right;
+        if (!parse_arithmetic_unary(parser, &right)) {
+            return false;
+        }
+        if (operation == '/' && right == 0.0) {
+            return set_error(parser, "division by zero");
+        }
+        *value = operation == '*' ? *value * right : *value / right;
+        if (!isfinite(*value)) {
+            return set_error(parser, "arithmetic result is out of range");
+        }
+    }
+}
+
+static bool parse_arithmetic_expression(Parser *parser, double *value)
+{
+    if (!parse_arithmetic_product(parser, value)) {
+        return false;
+    }
+
+    for (;;) {
+        skip_whitespace(parser);
+        if (parser->position == parser->length ||
+            (parser->input[parser->position] != '+' &&
+             parser->input[parser->position] != '-')) {
+            return true;
+        }
+
+        char operation = parser->input[parser->position++];
+        double right;
+        if (!parse_arithmetic_product(parser, &right)) {
+            return false;
+        }
+        *value = operation == '+' ? *value + right : *value - right;
+        if (!isfinite(*value)) {
+            return set_error(parser, "arithmetic result is out of range");
+        }
+    }
 }
 
 static bool read_file(const char *path, char **contents, size_t *length)
@@ -326,20 +451,68 @@ static bool read_file(const char *path, char **contents, size_t *length)
         return false;
     }
 
+    buffer[used] = '\0';
     *contents = buffer;
     *length = used;
     return true;
 }
 
-int main(int argc, char **argv)
+static bool parse_boolean_input(const char *assignment, const char *value,
+                                size_t name_length, LogicInputs *inputs)
 {
-<<<<<<< HEAD
-    if (argc != 2) {
-        fprintf(stderr, "usage: %s <logic-file>\n", argv[0]);
-        return 2;
+    bool parsed_value;
+    if (strcmp(value, "true") == 0) {
+        parsed_value = true;
+    } else if (strcmp(value, "false") == 0) {
+        parsed_value = false;
+    } else {
+        fprintf(stderr, "input value must be 'true' or 'false': %s\n",
+                assignment);
+        return false;
     }
 
-=======
+    if (name_length == sizeof("runtime_is_w") - 1 &&
+        memcmp(assignment, "runtime_is_w", name_length) == 0) {
+        if (inputs->has_runtime_is_w) {
+            fprintf(stderr, "duplicate input: runtime_is_w\n");
+            return false;
+        }
+        inputs->runtime_is_w = parsed_value;
+        inputs->has_runtime_is_w = true;
+    } else if (name_length == sizeof("program_is_w") - 1 &&
+               memcmp(assignment, "program_is_w", name_length) == 0) {
+        if (inputs->has_program_is_w) {
+            fprintf(stderr, "duplicate input: program_is_w\n");
+            return false;
+        }
+        inputs->program_is_w = parsed_value;
+        inputs->has_program_is_w = true;
+    } else if (name_length == sizeof("direct_logic_run") - 1 &&
+               memcmp(assignment, "direct_logic_run", name_length) == 0) {
+        if (inputs->has_direct_logic_run) {
+            fprintf(stderr, "duplicate input: direct_logic_run\n");
+            return false;
+        }
+        inputs->direct_logic_run = parsed_value;
+        inputs->has_direct_logic_run = true;
+    } else if (name_length == sizeof("this_run_counts_once") - 1 &&
+               memcmp(assignment, "this_run_counts_once", name_length) == 0) {
+        if (inputs->has_this_run_counts_once) {
+            fprintf(stderr, "duplicate input: this_run_counts_once\n");
+            return false;
+        }
+        inputs->this_run_counts_once = parsed_value;
+        inputs->has_this_run_counts_once = true;
+    } else {
+        fprintf(stderr, "unknown input name: %.*s\n",
+                (int)name_length, assignment);
+        return false;
+    }
+    return true;
+}
+
+int main(int argc, char **argv)
+{
     if (argc < 2 || argc > 7) {
         fprintf(stderr,
                 "usage: %s <logic-file> [runtime_is_w=true|false] "
@@ -387,60 +560,12 @@ int main(int argc, char **argv)
             }
             inputs.run_count = run_count;
             inputs.has_run_count = true;
-            continue;
-        }
-
-        bool parsed_value;
-        if (strcmp(value, "true") == 0) {
-            parsed_value = true;
-        } else if (strcmp(value, "false") == 0) {
-            parsed_value = false;
-        } else {
-            fprintf(stderr, "input value must be 'true' or 'false': %s\n",
-                    assignment);
-            return 2;
-        }
-
-        if (name_length == sizeof("runtime_is_w") - 1 &&
-            memcmp(assignment, "runtime_is_w", name_length) == 0) {
-            if (inputs.has_runtime_is_w) {
-                fprintf(stderr, "duplicate input: runtime_is_w\n");
-                return 2;
-            }
-            inputs.runtime_is_w = parsed_value;
-            inputs.has_runtime_is_w = true;
-        } else if (name_length == sizeof("program_is_w") - 1 &&
-                   memcmp(assignment, "program_is_w", name_length) == 0) {
-            if (inputs.has_program_is_w) {
-                fprintf(stderr, "duplicate input: program_is_w\n");
-                return 2;
-            }
-            inputs.program_is_w = parsed_value;
-            inputs.has_program_is_w = true;
-        } else if (name_length == sizeof("direct_logic_run") - 1 &&
-                   memcmp(assignment, "direct_logic_run", name_length) == 0) {
-            if (inputs.has_direct_logic_run) {
-                fprintf(stderr, "duplicate input: direct_logic_run\n");
-                return 2;
-            }
-            inputs.direct_logic_run = parsed_value;
-            inputs.has_direct_logic_run = true;
-        } else if (name_length == sizeof("this_run_counts_once") - 1 &&
-                   memcmp(assignment, "this_run_counts_once", name_length) == 0) {
-            if (inputs.has_this_run_counts_once) {
-                fprintf(stderr, "duplicate input: this_run_counts_once\n");
-                return 2;
-            }
-            inputs.this_run_counts_once = parsed_value;
-            inputs.has_this_run_counts_once = true;
-        } else {
-            fprintf(stderr, "unknown input name: %.*s\n",
-                    (int)name_length, assignment);
+        } else if (!parse_boolean_input(assignment, value, name_length,
+                                       &inputs)) {
             return 2;
         }
     }
 
->>>>>>> feature/logic_hard-real—time
     char *contents;
     size_t length;
     if (!read_file(argv[1], &contents, &length)) {
@@ -454,9 +579,6 @@ int main(int argc, char **argv)
         .parenthesis_depth = 0,
         .error_position = 0,
         .error_message = NULL,
-<<<<<<< HEAD
-    };
-=======
         .inputs = &inputs,
     };
 
@@ -465,11 +587,43 @@ int main(int argc, char **argv)
         free(contents);
         return 0;
     }
-    parser.position = 0;
 
->>>>>>> feature/logic_hard-real—time
+    bool arithmetic_mode = false;
+    if (consume_literal(&parser, "calc") &&
+        parser.position < parser.length &&
+        isspace((unsigned char)parser.input[parser.position])) {
+        arithmetic_mode = true;
+    } else {
+        parser.position = 0;
+    }
+
+    bool parsed;
+    if (arithmetic_mode) {
+        double result;
+        parsed = parse_arithmetic_expression(&parser, &result);
+        if (parsed) {
+            skip_whitespace(&parser);
+            if (parser.position != parser.length) {
+                parsed = set_error(&parser, "unexpected trailing input");
+            }
+        }
+        if (!parsed) {
+            fprintf(stderr, "%s: %s at byte %zu\n",
+                    argv[1], parser.error_message, parser.error_position);
+            free(contents);
+            return 1;
+        }
+        free(contents);
+        if (printf("%.15g\n", result) < 0) {
+            perror("stdout");
+            return 1;
+        }
+        return 0;
+    }
+
+    parser.position = 0;
     bool result;
-    bool parsed = parse_expression(&parser, true, &result);
+    parsed = parse_expression(&parser, true, &result);
     if (parsed) {
         skip_whitespace(&parser);
         if (parser.position != parser.length) {
