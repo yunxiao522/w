@@ -1,0 +1,9 @@
+data_state_left=1
+data_state_right=1
+calculation_state_operator=+
+calculation_state_result=2
+process_state_result=2
+results=2
+calculations=1
+count=1
+iterations=1

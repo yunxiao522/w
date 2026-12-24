@@ -1,6 +1,19 @@
 # 算术运算逻辑
 
-`arithmetic.logic` 定义一次基于输入数据的四则运算：
+本文整理普通算术计算和带持久计量的状态计算，便于逐项检查输入、运行门槛、状态变化和失败结果。
+
+## 目录文件
+
+| 文件 | 职责 |
+| --- | --- |
+| [`arithmetic.logic`](./arithmetic.logic) | 无持久状态的单次四则运算。 |
+| [`state.logic`](./state.logic) | 直接四则运算及持久计量状态流程。 |
+| [`arithmetic.state`](./arithmetic.state) | `state.logic` 自动创建和更新的最新状态快照，不保存运行历史。 |
+| `readme.md` | 本目录的行为约定、运行方式和验证说明。 |
+
+## 普通算术计算
+
+`arithmetic.logic` 声明一次四则运算：
 
 ```text
 input left operator right
@@ -9,27 +22,23 @@ count 1
 output result calculations
 ```
 
-## 输入
+### 输入与结果
 
-- `left`：左操作数，须为有限数值。
-- `operator`：运算符，支持 `+`、`-`、`*`、`/`。
-- `right`：右操作数，须为有限数值。
+- `left`、`right`：有限数值。
+- `operator`：`+`、`-`、`*` 或 `/`。
+- 除法的 `right` 不能为零。
+- 每次调用最多执行一次计算；成功输出 `result` 和本次调用的 `calculations=1`，不跨调用累计。
+- 输入缺失或格式无效、除数为零、结果溢出时，报告错误并以非零状态退出。
 
-除法的右操作数不能为零。输入缺失、格式无效、除数为零或结果溢出时，运行器会报错并以非零状态退出。
-
-## 计算与输出
-
-运行器根据运算符计算结果，并输出 `result` 和 `calculations`。每次成功执行记为一次计算；计数不跨次累计或持久化。
-
-例如，输入 `left=12`、`operator=*`、`right=3` 时，输出为：
+例如 `left=12`、`operator=*`、`right=3` 输出：
 
 ```text
 result=36 calculations=1
 ```
 
-## 运行
+### 运行
 
-在仓库根目录构建运行器后执行：
+在仓库根目录构建并运行：
 
 ```sh
 cmake -S tool -B tool/build -DCMAKE_BUILD_TYPE=Release
@@ -37,4 +46,61 @@ cmake --build tool/build --config Release
 ./tool/build/tool logic/calculation/arithmetic.logic left=12 'operator=*' right=3
 ```
 
-此文件由仓库中的 C `.logic` 运行器解释，不是 W 语言程序；该运行器也不提供实时或硬实时保证。更多构建和语法说明见 [tool/README.md](../../tool/README.md)。
+## 持久状态计算
+
+`state.logic` 使用相同的输入和四则运算规则，状态文件为同目录下的 `arithmetic.state`。
+`left` 和 `right` 是输入数据状态；成功计算后，`calculation_result` 和 `process_state_result`
+保存同一结果，分别对应输出 `calculation_result` 和 `run_result`。每次成功运行输出两个结果，
+`results=2`；不累计状态总数，也不保存历史记录。
+
+### 运行状态字段
+
+| 字段 | 规则 |
+| --- | --- |
+| `count` | 计量状态；没有已保存的 `count` 时从 4 开始。获准运行要求 `count > 0`，运行开始时减 1，永不增加。 |
+| `calculations` | 累计获准运行次数；无此字段的旧快照按 0 初始化，每次获准运行加 1。 |
+| 输入数据和运算符 | 获准运行时先写入本次 `left`、`right` 和 `operator`。 |
+| 计算结果 | 仅成功后更新；失败时保留上一次成功结果（若尚无成功结果，则结果字段尚未建立）。 |
+| `iterations` | 每次运行固定为 1。 |
+
+### 运行状态转换
+
+1. **检查输入**：缺少或格式无效的输入不会进入运行，也不消耗计量。
+2. **检查计量**：若 `count <= 0`，拒绝运行，状态不变。
+3. **登记运行**：原子写入本次输入、`count - 1` 和 `calculations + 1`，然后执行一次直接四则运算。
+4. **计算成功**：原子写入最新计算结果和运行结果，并输出：
+   `calculation_result=... run_result=... results=2 calculations=... count=...`。
+5. **计算失败**：除零或结果溢出时报告错误，不输出成功结果；第 3 步写入的数据和计数保留，
+   计算结果仍为上一次成功值（若此前从未成功，则尚无结果值）。
+
+因此，第一次运行 `left=1 operator=+ right=1` 且没有旧快照时，输出为：
+
+```text
+calculation_result=2 run_result=2 results=2 calculations=1 count=3
+```
+
+### 持久化与边界
+
+每次状态更新都通过同目录临时文件写入完整快照，再原子替换目标文件。运行登记和成功结果
+是两个有序的状态提交：若计算失败，保留运行登记；若成功结果提交前失败，运行登记仍可能
+已经持久化。替换后的目录同步失败时，运行器会报告持久性不确定，因为新快照可能已可见。
+并发运行没有读改写锁，不保证多个同时运行的计量更新不会相互覆盖。
+
+此文件由仓库中的 C `.logic` 运行器解释，不是 W 语言程序，也不提供实时或硬实时保证。
+更多构建说明见 [tool/README.md](../../tool/README.md)。
+
+```sh
+./tool/build/tool logic/calculation/state.logic left=1 operator=+ right=1
+```
+
+原子替换参考：[POSIX `rename()`](https://pubs.opengroup.org/onlinepubs/9799919799/functions/rename.html)；
+持久化同步参考：[POSIX `fsync()`](https://pubs.opengroup.org/onlinepubs/9799919799/functions/fsync.html)。
+
+### 状态验证
+
+状态回归测试位于 [`tool/tests/check_state.cmake`](../../tool/tests/check_state.cmake)，覆盖首次写入、
+连续运行、计算失败仍消耗计量、计量耗尽拒绝运行以及旧快照迁移。构建后可运行：
+
+```sh
+ctest --test-dir tool/build -R state_logic_persists_latest_calculation --output-on-failure
+```

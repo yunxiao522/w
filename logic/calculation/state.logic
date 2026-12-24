@@ -1,0 +1,64 @@
+input left operator right
+calculate left operator right
+count 1
+output result calculations
+
+state iterative_calculation
+
+iteration_mode = repeat_same_inputs
+iteration_count = 1
+state_value = calculation_result
+input_states = left right
+output_states = calculation_result run_result
+process_state = contains_calculation_state
+data_states = left right
+
+calculation_logic = arithmetic.logic
+calculation_mode = direct
+health_threshold = none
+result_availability = may_fail
+calculation_failure = report_error_preserve_calculation_state
+calculation_state_update = only_after_success
+data_state_update = at_run_start
+
+fields data_state_left data_state_right calculation_state_operator calculation_state_result process_state_result results calculations count iterations
+results = 2
+initial_count = 4
+count_initialization = persisted_value_else_initial
+count_type = scalar_number
+count_is_state = true
+metering_state = count
+calculation_count_state = calculations
+calculations_initial = 0
+count_update = consume_one_at_run_start
+count_increase = prohibited
+calculations_update = increment_one_at_run_start
+count_minimum = 1
+count_controls_execution = true
+count_on_calculation_failure = consumed
+calculations_on_calculation_failure = incremented
+history = disabled
+
+storage_file = arithmetic.state
+
+commit:
+    write complete snapshot to temporary file in the same directory
+    synchronize temporary file before replacement
+    atomically replace storage_file with temporary file
+    synchronize parent directory where supported
+
+on_pre_commit_failure:
+    preserve previous storage_file
+    report the error; do not report a successful state update
+
+post_replace_sync_failure:
+    report the error and that durability is uncertain; the replacement may be visible
+
+references:
+    https://pubs.opengroup.org/onlinepubs/9799919799/functions/rename.html
+    https://pubs.opengroup.org/onlinepubs/9799919799/functions/fsync.html
+
+status = implemented_in_C_logic_runner
+w_runtime = not_implemented
+
+final_runtime = direct_metered_calculation

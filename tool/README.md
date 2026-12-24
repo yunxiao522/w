@@ -49,6 +49,26 @@ This prints `result=36 calculations=1`. The count is declared by the text and
 applies to each successful run; it is not a cumulative count persisted across
 executions.
 
+`logic/calculation/state.logic` performs one iteration per successful run.
+The input data is stored in separate `left` and `right` states. A nested
+calculation state produces `calculation_result`, and the containing process
+state emits the same value as `run_result`. Each successful run produces two
+results; no aggregate state count is emitted. `count` carries
+the calculation measurement state: it starts at four when no saved count
+exists and must be positive to run. Each run immediately decrements and
+persists it; calculation never increases the count. Zero rejects execution. A later calculation failure still
+consumes the count, records the attempted inputs, and preserves the previous
+calculation results. The
+persistent `calculations` counter increases once for every admitted run,
+including a calculation that later fails; exhausted runs change neither
+counter.
+The state snapshot records `iterations=1`. Calculation runs directly on its
+inputs and may fail (for example, division by zero); failures are reported,
+produce no success output. Inputs are used directly without a health-threshold
+comparison. The state atomically stores the latest snapshot beside the logic
+file. This state execution is provided by the C logic runner; it does not
+imply that a W language runtime exists.
+
 Arithmetic expressions begin with `calc` and use numeric literals, unary
 `+`/`-`, parentheses, and `+`, `-`, `*`, `/`. Multiplication and division take
 precedence over addition and subtraction; arithmetic results use

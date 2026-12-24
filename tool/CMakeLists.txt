@@ -227,6 +227,15 @@ if(BUILD_TESTING)
     )
 
     add_test(
+        NAME state_logic_persists_latest_calculation
+        COMMAND ${CMAKE_COMMAND}
+            "-DRUNNER=$<TARGET_FILE:tool>"
+            "-DSTATE_SOURCE=${CMAKE_CURRENT_SOURCE_DIR}/../logic/calculation/state.logic"
+            "-DSTATE_DIR=${CMAKE_CURRENT_BINARY_DIR}/state-test"
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/check_state.cmake"
+    )
+
+    add_test(
         NAME arithmetic_operator_precedence
         COMMAND $<TARGET_FILE:tool>
             "${CMAKE_CURRENT_SOURCE_DIR}/tests/arithmetic_precedence.logic"

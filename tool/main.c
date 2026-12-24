@@ -1,5 +1,10 @@
+#ifndef _WIN32
+#define _POSIX_C_SOURCE 200809L
+#endif
+
 #include <ctype.h>
 #include <errno.h>
+#include <limits.h>
 #include <math.h>
 #include <stdbool.h>
 #include <stdint.h>
@@ -7,7 +12,17 @@
 #include <stdlib.h>
 #include <string.h>
 
+#ifdef _WIN32
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <process.h>
+#else
+#include <fcntl.h>
+#include <unistd.h>
+#endif
+
 #define MAX_PAREN_DEPTH 256
+#define MAX_STATE_ITERATIONS 10000000U
 
 typedef struct {
     bool runtime_is_w;
@@ -411,7 +426,8 @@ static bool expect_word(Parser *parser, const char *word)
     return true;
 }
 
-static bool parse_data_calculation(Parser *parser, size_t *calculation_count)
+static bool parse_data_calculation_header(Parser *parser,
+                                          size_t *calculation_count)
 {
     if (!expect_word(parser, "left") ||
         !expect_word(parser, "operator") ||
@@ -445,17 +461,558 @@ static bool parse_data_calculation(Parser *parser, size_t *calculation_count)
     }
     *calculation_count = (size_t)parsed_count;
 
-    if (!expect_word(parser, "output") ||
-        !expect_word(parser, "result") ||
-        !expect_word(parser, "calculations")) {
+    return expect_word(parser, "output") &&
+           expect_word(parser, "result") &&
+           expect_word(parser, "calculations");
+}
+
+static bool consume_word(Parser *parser, const char **word, size_t *length)
+{
+    skip_whitespace(parser);
+    size_t start = parser->position;
+    while (parser->position < parser->length &&
+           !isspace((unsigned char)parser->input[parser->position])) {
+        parser->position++;
+    }
+    if (parser->position == start) {
+        return set_error(parser, "expected a state value");
+    }
+    *word = parser->input + start;
+    *length = parser->position - start;
+    return true;
+}
+
+static bool parse_positive_count(Parser *parser, size_t *count)
+{
+    skip_whitespace(parser);
+    size_t start = parser->position;
+    while (parser->position < parser->length &&
+           isdigit((unsigned char)parser->input[parser->position])) {
+        parser->position++;
+    }
+    if (parser->position == start) {
+        return set_error(parser, "count must be a positive integer");
+    }
+
+    errno = 0;
+    char *end;
+    unsigned long long parsed =
+        strtoull(parser->input + start, &end, 10);
+    if (errno == ERANGE ||
+        (size_t)(end - parser->input) != parser->position ||
+        parsed == 0 || parsed > (unsigned long long)SIZE_MAX) {
+        return set_error(parser, "count must be a positive integer");
+    }
+    *count = (size_t)parsed;
+    return true;
+}
+
+static bool parse_state_declaration(Parser *parser, const char **filename,
+                                    size_t *filename_length,
+                                    size_t *iterations, size_t *result_count,
+                                    size_t *initial_count)
+{
+    if (!expect_word(parser, "state") ||
+        !expect_word(parser, "iterative_calculation") ||
+        !expect_word(parser, "iteration_mode") ||
+        !expect_word(parser, "=") ||
+        !expect_word(parser, "repeat_same_inputs") ||
+        !expect_word(parser, "iteration_count") ||
+        !expect_word(parser, "=") ||
+        !parse_positive_count(parser, iterations) ||
+        !expect_word(parser, "state_value") ||
+        !expect_word(parser, "=") ||
+        !expect_word(parser, "calculation_result") ||
+        !expect_word(parser, "input_states") ||
+        !expect_word(parser, "=") ||
+        !expect_word(parser, "left") ||
+        !expect_word(parser, "right") ||
+        !expect_word(parser, "output_states") ||
+        !expect_word(parser, "=") ||
+        !expect_word(parser, "calculation_result") ||
+        !expect_word(parser, "run_result") ||
+        !expect_word(parser, "process_state") ||
+        !expect_word(parser, "=") ||
+        !expect_word(parser, "contains_calculation_state") ||
+        !expect_word(parser, "data_states") ||
+        !expect_word(parser, "=") ||
+        !expect_word(parser, "left") ||
+        !expect_word(parser, "right") ||
+        !expect_word(parser, "calculation_logic") ||
+        !expect_word(parser, "=") ||
+        !expect_word(parser, "arithmetic.logic") ||
+        !expect_word(parser, "calculation_mode") ||
+        !expect_word(parser, "=") ||
+        !expect_word(parser, "direct") ||
+        !expect_word(parser, "health_threshold") ||
+        !expect_word(parser, "=") ||
+        !expect_word(parser, "none") ||
+        !expect_word(parser, "result_availability") ||
+        !expect_word(parser, "=") ||
+        !expect_word(parser, "may_fail") ||
+        !expect_word(parser, "calculation_failure") ||
+        !expect_word(parser, "=") ||
+        !expect_word(parser, "report_error_preserve_calculation_state") ||
+        !expect_word(parser, "calculation_state_update") ||
+        !expect_word(parser, "=") ||
+        !expect_word(parser, "only_after_success") ||
+        !expect_word(parser, "data_state_update") ||
+        !expect_word(parser, "=") ||
+        !expect_word(parser, "at_run_start") ||
+        !expect_word(parser, "fields") ||
+        !expect_word(parser, "data_state_left") ||
+        !expect_word(parser, "data_state_right") ||
+        !expect_word(parser, "calculation_state_operator") ||
+        !expect_word(parser, "calculation_state_result") ||
+        !expect_word(parser, "process_state_result") ||
+        !expect_word(parser, "results") ||
+        !expect_word(parser, "calculations") ||
+        !expect_word(parser, "count") ||
+        !expect_word(parser, "iterations") ||
+        !expect_word(parser, "results") ||
+        !expect_word(parser, "=") ||
+        !parse_positive_count(parser, result_count) ||
+        !expect_word(parser, "initial_count") ||
+        !expect_word(parser, "=") ||
+        !parse_positive_count(parser, initial_count) ||
+        !expect_word(parser, "count_initialization") ||
+        !expect_word(parser, "=") ||
+        !expect_word(parser, "persisted_value_else_initial") ||
+        !expect_word(parser, "count_type") ||
+        !expect_word(parser, "=") ||
+        !expect_word(parser, "scalar_number") ||
+        !expect_word(parser, "count_is_state") ||
+        !expect_word(parser, "=") ||
+        !expect_word(parser, "true") ||
+        !expect_word(parser, "metering_state") ||
+        !expect_word(parser, "=") ||
+        !expect_word(parser, "count") ||
+        !expect_word(parser, "calculation_count_state") ||
+        !expect_word(parser, "=") ||
+        !expect_word(parser, "calculations") ||
+        !expect_word(parser, "calculations_initial") ||
+        !expect_word(parser, "=") ||
+        !expect_word(parser, "0") ||
+        !expect_word(parser, "count_update") ||
+        !expect_word(parser, "=") ||
+        !expect_word(parser, "consume_one_at_run_start") ||
+        !expect_word(parser, "count_increase") ||
+        !expect_word(parser, "=") ||
+        !expect_word(parser, "prohibited") ||
+        !expect_word(parser, "calculations_update") ||
+        !expect_word(parser, "=") ||
+        !expect_word(parser, "increment_one_at_run_start") ||
+        !expect_word(parser, "count_minimum") ||
+        !expect_word(parser, "=") ||
+        !expect_word(parser, "1") ||
+        !expect_word(parser, "count_controls_execution") ||
+        !expect_word(parser, "=") ||
+        !expect_word(parser, "true") ||
+        !expect_word(parser, "count_on_calculation_failure") ||
+        !expect_word(parser, "=") ||
+        !expect_word(parser, "consumed") ||
+        !expect_word(parser, "calculations_on_calculation_failure") ||
+        !expect_word(parser, "=") ||
+        !expect_word(parser, "incremented") ||
+        !expect_word(parser, "history") ||
+        !expect_word(parser, "=") ||
+        !expect_word(parser, "disabled") ||
+        !expect_word(parser, "storage_file") ||
+        !expect_word(parser, "=") ||
+        !consume_word(parser, filename, filename_length) ||
+        !expect_word(parser, "commit:") ||
+        !expect_word(parser, "write") ||
+        !expect_word(parser, "complete") ||
+        !expect_word(parser, "snapshot") ||
+        !expect_word(parser, "to") ||
+        !expect_word(parser, "temporary") ||
+        !expect_word(parser, "file") ||
+        !expect_word(parser, "in") ||
+        !expect_word(parser, "the") ||
+        !expect_word(parser, "same") ||
+        !expect_word(parser, "directory") ||
+        !expect_word(parser, "synchronize") ||
+        !expect_word(parser, "temporary") ||
+        !expect_word(parser, "file") ||
+        !expect_word(parser, "before") ||
+        !expect_word(parser, "replacement") ||
+        !expect_word(parser, "atomically") ||
+        !expect_word(parser, "replace") ||
+        !expect_word(parser, "storage_file") ||
+        !expect_word(parser, "with") ||
+        !expect_word(parser, "temporary") ||
+        !expect_word(parser, "file") ||
+        !expect_word(parser, "synchronize") ||
+        !expect_word(parser, "parent") ||
+        !expect_word(parser, "directory") ||
+        !expect_word(parser, "where") ||
+        !expect_word(parser, "supported") ||
+        !expect_word(parser, "on_pre_commit_failure:") ||
+        !expect_word(parser, "preserve") ||
+        !expect_word(parser, "previous") ||
+        !expect_word(parser, "storage_file") ||
+        !expect_word(parser, "report") ||
+        !expect_word(parser, "the") ||
+        !expect_word(parser, "error;") ||
+        !expect_word(parser, "do") ||
+        !expect_word(parser, "not") ||
+        !expect_word(parser, "report") ||
+        !expect_word(parser, "a") ||
+        !expect_word(parser, "successful") ||
+        !expect_word(parser, "state") ||
+        !expect_word(parser, "update") ||
+        !expect_word(parser, "post_replace_sync_failure:") ||
+        !expect_word(parser, "report") ||
+        !expect_word(parser, "the") ||
+        !expect_word(parser, "error") ||
+        !expect_word(parser, "and") ||
+        !expect_word(parser, "that") ||
+        !expect_word(parser, "durability") ||
+        !expect_word(parser, "is") ||
+        !expect_word(parser, "uncertain;") ||
+        !expect_word(parser, "the") ||
+        !expect_word(parser, "replacement") ||
+        !expect_word(parser, "may") ||
+        !expect_word(parser, "be") ||
+        !expect_word(parser, "visible") ||
+        !expect_word(parser, "references:") ||
+        !expect_word(parser, "https://pubs.opengroup.org/onlinepubs/9799919799/functions/rename.html") ||
+        !expect_word(parser, "https://pubs.opengroup.org/onlinepubs/9799919799/functions/fsync.html") ||
+        !expect_word(parser, "status") ||
+        !expect_word(parser, "=") ||
+        !expect_word(parser, "implemented_in_C_logic_runner") ||
+        !expect_word(parser, "w_runtime") ||
+        !expect_word(parser, "=") ||
+        !expect_word(parser, "not_implemented") ||
+        !expect_word(parser, "final_runtime") ||
+        !expect_word(parser, "=") ||
+        !expect_word(parser, "direct_metered_calculation")) {
         return false;
+    }
+
+    if (*filename_length != sizeof("arithmetic.state") - 1 ||
+        memcmp(*filename, "arithmetic.state", *filename_length) != 0) {
+        return set_error(parser, "state filename must be arithmetic.state");
     }
 
     skip_whitespace(parser);
     if (parser->position != parser->length) {
-        return set_error(parser, "unexpected trailing input");
+        return set_error(parser, "unexpected trailing state declaration");
     }
     return true;
+}
+
+static bool make_state_path(const char *logic_path, const char *filename,
+                            size_t filename_length, char **state_path)
+{
+    size_t directory_length = 0;
+    const char *separator = strrchr(logic_path, '/');
+#ifdef _WIN32
+    const char *backslash = strrchr(logic_path, '\\');
+    if (backslash != NULL &&
+        (separator == NULL || backslash > separator)) {
+        separator = backslash;
+    }
+#endif
+    if (separator != NULL) {
+        directory_length = (size_t)(separator - logic_path) + 1;
+    }
+    if (directory_length > SIZE_MAX - filename_length - 1) {
+        fprintf(stderr, "%s: state path is too long\n", logic_path);
+        return false;
+    }
+
+    char *path = malloc(directory_length + filename_length + 1);
+    if (path == NULL) {
+        fprintf(stderr, "%s: out of memory while creating state path\n",
+                logic_path);
+        return false;
+    }
+    memcpy(path, logic_path, directory_length);
+    memcpy(path + directory_length, filename, filename_length);
+    path[directory_length + filename_length] = '\0';
+    *state_path = path;
+    return true;
+}
+
+static bool read_state_count(const char *path, size_t initial_count,
+                             long long *count)
+{
+    if (initial_count > (size_t)LLONG_MAX) {
+        fprintf(stderr, "%s: initial count is out of range\n", path);
+        return false;
+    }
+
+    FILE *file = fopen(path, "rb");
+    if (file == NULL) {
+        if (errno == ENOENT) {
+            *count = (long long)initial_count;
+            return true;
+        }
+        fprintf(stderr, "%s: cannot read state count: %s\n",
+                path, strerror(errno));
+        return false;
+    }
+
+    bool found = false;
+    bool success = true;
+    long long parsed_count = (long long)initial_count;
+    char line[128];
+    while (fgets(line, sizeof(line), file) != NULL) {
+        if (strncmp(line, "count=", sizeof("count=") - 1) != 0) {
+            continue;
+        }
+        if (found) {
+            fprintf(stderr, "%s: duplicate count in state snapshot\n", path);
+            success = false;
+            break;
+        }
+
+        char *value = line + sizeof("count=") - 1;
+        size_t length = strlen(value);
+        while (length > 0 &&
+               (value[length - 1] == '\n' || value[length - 1] == '\r')) {
+            value[--length] = '\0';
+        }
+        errno = 0;
+        char *end;
+        long long current_count = strtoll(value, &end, 10);
+        if (errno == ERANGE || end == value || *end != '\0') {
+            fprintf(stderr, "%s: invalid count in state snapshot\n", path);
+            success = false;
+            break;
+        }
+        parsed_count = current_count;
+        found = true;
+    }
+    if (ferror(file)) {
+        fprintf(stderr, "%s: cannot read state snapshot: %s\n",
+                path, strerror(errno));
+        success = false;
+    }
+    if (fclose(file) != 0) {
+        fprintf(stderr, "%s: cannot close state snapshot: %s\n",
+                path, strerror(errno));
+        success = false;
+    }
+    if (success) {
+        *count = parsed_count;
+    }
+    return success;
+}
+
+static bool make_state_snapshot(const LogicInputs *inputs,
+                                double calculation_result, double run_result,
+                                size_t results, long long calculations,
+                                long long count,
+                                size_t iterations,
+                                char *snapshot, size_t capacity,
+                                size_t *length)
+{
+    int written = snprintf(snapshot, capacity,
+                           "data_state_left=%.17g\n"
+                           "data_state_right=%.17g\n"
+                           "calculation_state_operator=%c\n"
+                           "calculation_state_result=%.17g\n"
+                           "process_state_result=%.17g\n"
+                           "results=%zu\ncalculations=%lld\n"
+                           "count=%lld\niterations=%zu\n",
+                           inputs->left, inputs->right,
+                           inputs->arithmetic_operator, calculation_result,
+                           run_result, results, calculations, count,
+                           iterations);
+    if (written < 0 || (size_t)written >= capacity) {
+        fprintf(stderr, "state snapshot is too large\n");
+        return false;
+    }
+    *length = (size_t)written;
+    return true;
+}
+
+#ifndef _WIN32
+static bool sync_parent_directory(const char *path)
+{
+    char *directory = malloc(strlen(path) + 1);
+    if (directory == NULL) {
+        fprintf(stderr, "%s: out of memory while syncing state directory\n",
+                path);
+        return false;
+    }
+    strcpy(directory, path);
+    char *separator = strrchr(directory, '/');
+    if (separator == NULL) {
+        strcpy(directory, ".");
+    } else if (separator == directory) {
+        separator[1] = '\0';
+    } else {
+        *separator = '\0';
+    }
+
+    int descriptor = open(directory, O_RDONLY);
+    if (descriptor < 0) {
+        fprintf(stderr, "%s: cannot open state directory: %s\n",
+                directory, strerror(errno));
+        free(directory);
+        return false;
+    }
+    bool success = true;
+    if (fsync(descriptor) != 0) {
+        int error = errno;
+        bool unsupported = error == EINVAL;
+#ifdef ENOTSUP
+        unsupported = unsupported || error == ENOTSUP;
+#endif
+#ifdef EOPNOTSUPP
+        unsupported = unsupported || error == EOPNOTSUPP;
+#endif
+        if (unsupported) {
+            fprintf(stderr, "%s: directory sync is not supported\n",
+                    directory);
+        } else {
+            fprintf(stderr, "%s: cannot sync state directory: %s\n",
+                    directory, strerror(error));
+            success = false;
+        }
+    }
+    if (close(descriptor) != 0) {
+        fprintf(stderr, "%s: cannot close state directory: %s\n",
+                directory, strerror(errno));
+        success = false;
+    }
+    free(directory);
+    return success;
+}
+#endif
+
+static bool write_state_snapshot(const char *path, const char *snapshot,
+                                 size_t length)
+{
+#ifdef _WIN32
+    size_t temporary_capacity = strlen(path) + 64;
+    char *temporary_path = malloc(temporary_capacity);
+    if (temporary_path == NULL) {
+        fprintf(stderr, "%s: out of memory while creating temporary path\n",
+                path);
+        return false;
+    }
+
+    HANDLE file = INVALID_HANDLE_VALUE;
+    for (unsigned int attempt = 0; attempt < 1000; attempt++) {
+        snprintf(temporary_path, temporary_capacity, "%s.tmp.%u.%u",
+                 path, (unsigned int)_getpid(), attempt);
+        file = CreateFileA(temporary_path, GENERIC_WRITE, 0, NULL, CREATE_NEW,
+                           FILE_ATTRIBUTE_NORMAL, NULL);
+        if (file != INVALID_HANDLE_VALUE ||
+            GetLastError() != ERROR_FILE_EXISTS) {
+            break;
+        }
+    }
+    if (file == INVALID_HANDLE_VALUE) {
+        fprintf(stderr, "%s: cannot create state temporary file (error %lu)\n",
+                path, (unsigned long)GetLastError());
+        free(temporary_path);
+        return false;
+    }
+
+    size_t written = 0;
+    bool success = true;
+    while (written < length) {
+        DWORD chunk = length - written > MAXDWORD
+                          ? MAXDWORD
+                          : (DWORD)(length - written);
+        DWORD count;
+        if (!WriteFile(file, snapshot + written, chunk, &count, NULL) ||
+            count == 0) {
+            fprintf(stderr, "%s: cannot write state snapshot (error %lu)\n",
+                    path, (unsigned long)GetLastError());
+            success = false;
+            break;
+        }
+        written += count;
+    }
+    if (success && !FlushFileBuffers(file)) {
+        fprintf(stderr, "%s: cannot sync state snapshot (error %lu)\n",
+                path, (unsigned long)GetLastError());
+        success = false;
+    }
+    if (!CloseHandle(file)) {
+        fprintf(stderr, "%s: cannot close state snapshot (error %lu)\n",
+                path, (unsigned long)GetLastError());
+        success = false;
+    }
+    if (success &&
+        !MoveFileExA(temporary_path, path,
+                     MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
+        fprintf(stderr, "%s: cannot replace state file (error %lu)\n",
+                path, (unsigned long)GetLastError());
+        success = false;
+    }
+    if (!success) {
+        DeleteFileA(temporary_path);
+    }
+    free(temporary_path);
+    return success;
+#else
+    size_t temporary_capacity = strlen(path) + sizeof(".tmp.XXXXXX");
+    char *temporary_path = malloc(temporary_capacity);
+    if (temporary_path == NULL) {
+        fprintf(stderr, "%s: out of memory while creating temporary path\n",
+                path);
+        return false;
+    }
+    snprintf(temporary_path, temporary_capacity, "%s.tmp.XXXXXX", path);
+    int descriptor = mkstemp(temporary_path);
+    if (descriptor < 0) {
+        fprintf(stderr, "%s: cannot create state temporary file: %s\n",
+                path, strerror(errno));
+        free(temporary_path);
+        return false;
+    }
+
+    FILE *file = fdopen(descriptor, "wb");
+    if (file == NULL) {
+        fprintf(stderr, "%s: cannot open state temporary file: %s\n",
+                path, strerror(errno));
+        close(descriptor);
+        unlink(temporary_path);
+        free(temporary_path);
+        return false;
+    }
+
+    bool success = true;
+    if (fwrite(snapshot, 1, length, file) != length) {
+        fprintf(stderr, "%s: cannot write state snapshot\n", path);
+        success = false;
+    }
+    if (success && fflush(file) != 0) {
+        fprintf(stderr, "%s: cannot flush state snapshot: %s\n",
+                path, strerror(errno));
+        success = false;
+    }
+    if (success && fsync(descriptor) != 0) {
+        fprintf(stderr, "%s: cannot sync state snapshot: %s\n",
+                path, strerror(errno));
+        success = false;
+    }
+    if (fclose(file) != 0) {
+        fprintf(stderr, "%s: cannot close state snapshot: %s\n",
+                path, strerror(errno));
+        success = false;
+    }
+    if (success && rename(temporary_path, path) != 0) {
+        fprintf(stderr, "%s: cannot replace state file: %s\n",
+                path, strerror(errno));
+        success = false;
+    }
+    if (success) {
+        success = sync_parent_directory(path);
+    }
+    if (!success) {
+        unlink(temporary_path);
+    }
+    free(temporary_path);
+    return success;
+#endif
 }
 
 static bool read_file(const char *path, char **contents, size_t *length)
@@ -519,6 +1076,246 @@ static bool read_file(const char *path, char **contents, size_t *length)
     *contents = buffer;
     *length = used;
     return true;
+}
+
+static bool read_optional_state_file(const char *path, char **contents,
+                                     size_t *length)
+{
+    FILE *file = fopen(path, "rb");
+    if (file == NULL) {
+        if (errno != ENOENT) {
+            fprintf(stderr, "%s: cannot read state snapshot: %s\n",
+                    path, strerror(errno));
+            return false;
+        }
+        *contents = malloc(1);
+        if (*contents == NULL) {
+            fprintf(stderr, "%s: out of memory reading state snapshot\n",
+                    path);
+            return false;
+        }
+        (*contents)[0] = '\0';
+        *length = 0;
+        return true;
+    }
+    if (fclose(file) != 0) {
+        fprintf(stderr, "%s: cannot close state snapshot: %s\n",
+                path, strerror(errno));
+        return false;
+    }
+    return read_file(path, contents, length);
+}
+
+static bool read_state_calculations(const char *path, const char *contents,
+                                   size_t length, long long *calculations)
+{
+    const char key[] = "calculations=";
+    bool found = false;
+    long long parsed_calculations = 0;
+    size_t position = 0;
+    while (position < length) {
+        size_t line_start = position;
+        while (position < length && contents[position] != '\n') {
+            position++;
+        }
+        size_t line_length = position - line_start;
+        if (position < length) {
+            position++;
+        }
+        if (line_length < sizeof(key) - 1 ||
+            memcmp(contents + line_start, key, sizeof(key) - 1) != 0) {
+            continue;
+        }
+        if (found) {
+            fprintf(stderr, "%s: duplicate calculations in state snapshot\n",
+                    path);
+            return false;
+        }
+        const char *value = contents + line_start + sizeof(key) - 1;
+        size_t value_length = line_length - (sizeof(key) - 1);
+        if (value_length > 0 && value[value_length - 1] == '\r') {
+            value_length--;
+        }
+        char buffer[64];
+        if (value_length == 0 || value_length >= sizeof(buffer)) {
+            fprintf(stderr, "%s: invalid calculations in state snapshot\n",
+                    path);
+            return false;
+        }
+        memcpy(buffer, value, value_length);
+        buffer[value_length] = '\0';
+        errno = 0;
+        char *end;
+        long long current_calculations = strtoll(buffer, &end, 10);
+        if (errno == ERANGE || end == buffer || *end != '\0' ||
+            current_calculations < 0) {
+            fprintf(stderr, "%s: invalid calculations in state snapshot\n",
+                    path);
+            return false;
+        }
+        parsed_calculations = current_calculations;
+        found = true;
+    }
+    *calculations = parsed_calculations;
+    return true;
+}
+
+static bool record_state_calculation_start(const char *path,
+                                           size_t initial_count,
+                                           const LogicInputs *inputs,
+                                           long long *remaining_count,
+                                           long long *calculations)
+{
+    long long current_count;
+    if (!read_state_count(path, initial_count, &current_count)) {
+        return false;
+    }
+    if (current_count <= 0) {
+        fprintf(stderr, "%s: count must be positive to run\n", path);
+        return false;
+    }
+
+    char *contents;
+    size_t contents_length;
+    if (!read_optional_state_file(path, &contents, &contents_length)) {
+        return false;
+    }
+    long long current_calculations;
+    if (!read_state_calculations(path, contents, contents_length,
+                                 &current_calculations)) {
+        free(contents);
+        return false;
+    }
+    if (current_calculations == LLONG_MAX) {
+        fprintf(stderr, "%s: calculation count is exhausted\n", path);
+        free(contents);
+        return false;
+    }
+
+    char left_line[64];
+    char right_line[64];
+    char operator_line[64];
+    char calculations_line[64];
+    char count_line[64];
+    char *update_lines[] = {
+        left_line, right_line, operator_line, calculations_line, count_line
+    };
+    const char *update_keys[] = {
+        "data_state_left=", "data_state_right=",
+        "calculation_state_operator=", "calculations=", "count="
+    };
+    int update_lengths[] = {
+        snprintf(left_line, sizeof(left_line), "data_state_left=%.17g\n",
+                 inputs->left),
+        snprintf(right_line, sizeof(right_line), "data_state_right=%.17g\n",
+                 inputs->right),
+        snprintf(operator_line, sizeof(operator_line),
+                 "calculation_state_operator=%c\n",
+                 inputs->arithmetic_operator),
+        snprintf(calculations_line, sizeof(calculations_line),
+                 "calculations=%lld\n", current_calculations + 1),
+        snprintf(count_line, sizeof(count_line),
+                 "count=%lld\n", current_count - 1)
+    };
+    if (contents_length > SIZE_MAX - 2) {
+        fprintf(stderr, "%s: updated state snapshot is too large\n", path);
+        free(contents);
+        return false;
+    }
+    size_t capacity = contents_length + 2;
+    for (size_t i = 0; i < sizeof(update_lengths) /
+                              sizeof(update_lengths[0]); i++) {
+        if (update_lengths[i] < 0 ||
+            (size_t)update_lengths[i] >= sizeof(left_line) ||
+            capacity > SIZE_MAX - (size_t)update_lengths[i]) {
+            fprintf(stderr, "%s: updated state snapshot is too large\n", path);
+            free(contents);
+            return false;
+        }
+        capacity += (size_t)update_lengths[i];
+    }
+    char *updated = malloc(capacity);
+    if (updated == NULL) {
+        fprintf(stderr, "%s: out of memory updating state counters\n", path);
+        free(contents);
+        return false;
+    }
+
+    size_t written = 0;
+    size_t position = 0;
+    bool field_written[5] = {false, false, false, false, false};
+    while (position < contents_length) {
+        size_t line_start = position;
+        while (position < contents_length && contents[position] != '\n') {
+            position++;
+        }
+        if (position < contents_length) {
+            position++;
+        }
+        size_t line_length = position - line_start;
+        size_t matched_field = sizeof(field_written) /
+                               sizeof(field_written[0]);
+        for (size_t i = 0; i < matched_field; i++) {
+            size_t key_length = strlen(update_keys[i]);
+            if (line_length >= key_length &&
+                memcmp(contents + line_start, update_keys[i], key_length) == 0) {
+                matched_field = i;
+                break;
+            }
+        }
+        if (matched_field < sizeof(field_written) /
+                                sizeof(field_written[0])) {
+            if (field_written[matched_field]) {
+                fprintf(stderr, "%s: duplicate %s in state snapshot\n",
+                        path, update_keys[matched_field]);
+                free(updated);
+                free(contents);
+                return false;
+            }
+            memcpy(updated + written, update_lines[matched_field],
+                   (size_t)update_lengths[matched_field]);
+            written += (size_t)update_lengths[matched_field];
+            field_written[matched_field] = true;
+            continue;
+        }
+        bool is_iterations = line_length >= sizeof("iterations=") - 1 &&
+                             memcmp(contents + line_start, "iterations=",
+                                    sizeof("iterations=") - 1) == 0;
+        if (is_iterations) {
+            for (size_t i = 0; i < sizeof(field_written) /
+                                      sizeof(field_written[0]); i++) {
+                if (!field_written[i]) {
+                    memcpy(updated + written, update_lines[i],
+                           (size_t)update_lengths[i]);
+                    written += (size_t)update_lengths[i];
+                    field_written[i] = true;
+                }
+            }
+        }
+        memcpy(updated + written, contents + line_start, line_length);
+        written += line_length;
+    }
+    if (written > 0 && updated[written - 1] != '\n') {
+        updated[written++] = '\n';
+    }
+    for (size_t i = 0; i < sizeof(field_written) /
+                              sizeof(field_written[0]); i++) {
+        if (!field_written[i]) {
+            memcpy(updated + written, update_lines[i],
+                   (size_t)update_lengths[i]);
+            written += (size_t)update_lengths[i];
+            field_written[i] = true;
+        }
+    }
+    free(contents);
+
+    bool success = write_state_snapshot(path, updated, written);
+    free(updated);
+    if (success) {
+        *remaining_count = current_count - 1;
+        *calculations = current_calculations + 1;
+    }
+    return success;
 }
 
 static bool parse_boolean_input(const char *assignment, const char *value,
@@ -775,10 +1572,33 @@ int main(int argc, char **argv)
     bool parsed;
     if (data_calculation_mode) {
         size_t calculation_count;
-        parsed = parse_data_calculation(&parser, &calculation_count);
+        parsed = parse_data_calculation_header(&parser, &calculation_count);
         if (!parsed) {
             fprintf(stderr, "%s: %s at byte %zu\n",
                     argv[1], parser.error_message, parser.error_position);
+            free(contents);
+            return 1;
+        }
+        skip_whitespace(&parser);
+        bool state_mode = parser.position < parser.length;
+        const char *state_filename = NULL;
+        size_t state_filename_length = 0;
+        size_t state_iterations = 1;
+        size_t state_results = 0;
+        size_t initial_count = 0;
+        if (state_mode &&
+            !parse_state_declaration(&parser, &state_filename,
+                                     &state_filename_length,
+                                     &state_iterations, &state_results,
+                                     &initial_count)) {
+            fprintf(stderr, "%s: %s at byte %zu\n",
+                    argv[1], parser.error_message, parser.error_position);
+            free(contents);
+            return 1;
+        }
+        if (state_mode && state_iterations > MAX_STATE_ITERATIONS) {
+            fprintf(stderr, "%s: state iteration count exceeds maximum %u\n",
+                    argv[1], MAX_STATE_ITERATIONS);
             free(contents);
             return 1;
         }
@@ -790,17 +1610,66 @@ int main(int argc, char **argv)
             free(contents);
             return 1;
         }
+        char *state_path = NULL;
+        long long count = 0;
+        long long calculations = 0;
+        if (state_mode) {
+            if (!make_state_path(argv[1], state_filename,
+                                 state_filename_length, &state_path) ||
+                !record_state_calculation_start(state_path, initial_count,
+                                                &inputs, &count,
+                                                &calculations)) {
+                free(state_path);
+                free(contents);
+                return 1;
+            }
+        }
         double result;
         const char *error_message = NULL;
-        if (!calculate(inputs.left, inputs.arithmetic_operator, inputs.right,
-                       &result, &error_message)) {
-            fprintf(stderr, "%s: %s\n", argv[1], error_message);
+        result = inputs.left;
+        size_t run_iterations = state_mode ? state_iterations : 1;
+        for (size_t iteration = 0; iteration < run_iterations; iteration++) {
+            double next_result;
+            if (!calculate(inputs.left, inputs.arithmetic_operator, inputs.right,
+                           &next_result, &error_message)) {
+                fprintf(stderr, "%s: %s at iteration %zu\n",
+                        argv[1], error_message, iteration + 1);
+                free(state_path);
+                free(contents);
+                return 1;
+            }
+            result = next_result;
+        }
+        char snapshot[512];
+        size_t snapshot_length;
+        if (state_mode &&
+            !make_state_snapshot(&inputs, result, result, state_results,
+                                 calculations, count,
+                                 state_iterations,
+                                 snapshot, sizeof(snapshot), &snapshot_length)) {
+            free(state_path);
+            free(contents);
+            return 1;
+        }
+        if (state_mode &&
+            !write_state_snapshot(state_path, snapshot, snapshot_length)) {
+            free(state_path);
             free(contents);
             return 1;
         }
         free(contents);
-        if (printf("result=%.15g calculations=%zu\n", result,
-                   calculation_count) < 0) {
+        free(state_path);
+        int output_status;
+        if (state_mode) {
+            output_status = printf(
+                "calculation_result=%.15g run_result=%.15g "
+                "results=%zu calculations=%lld count=%lld\n",
+                result, result, state_results, calculations, count);
+        } else {
+            output_status = printf("result=%.15g calculations=%zu\n", result,
+                                   calculation_count);
+        }
+        if (output_status < 0) {
             perror("stdout");
             return 1;
         }
