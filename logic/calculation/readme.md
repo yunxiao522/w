@@ -7,6 +7,7 @@
 | 文件 | 职责 |
 | --- | --- |
 | [`arithmetic.logic`](./arithmetic.logic) | 无持久状态的单次四则运算。 |
+| [`course.logic`](./course.logic) | 可编译的固定值流程：关闭计数、计时和计算逻辑，只输出 `value=1`。 |
 | [`state.logic`](./state.logic) | 直接四则运算及持久计量状态流程。 |
 | [`arithmetic.state`](./arithmetic.state) | `state.logic` 自动创建和更新的最新状态快照，不保存运行历史。 |
 | `readme.md` | 本目录的行为约定、运行方式和验证说明。 |
@@ -35,6 +36,19 @@ output result calculations
 ```text
 result=36 calculations=1
 ```
+
+## `course.logic` 本机编译
+
+`course.logic` 关闭此前的计数、计时和计算公式流程。每次调用不执行计算，只输出 `value=1`。使用 C 引导编译器生成本机可执行程序：
+
+```sh
+cmake -S tool -B tool/build -DCMAKE_BUILD_TYPE=Release
+cmake --build tool/build --config Release
+./tool/build/course_compiler logic/calculation/course.logic -o tool/build/course-run
+./tool/build/course-run
+```
+
+成功时标准输出仅为 `value=1`。该编译器只支持此固定流程；它不是通用 W 编译器。
 
 ### 运行
 

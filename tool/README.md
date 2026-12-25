@@ -49,6 +49,22 @@ This prints `result=36 calculations=1`. The count is declared by the text and
 applies to each successful run; it is not a cumulative count persisted across
 executions.
 
+## Compile course logic to a native program
+
+`course_compiler` is a small C bootstrap compiler for the fixed
+`logic/calculation/course.logic` flow. It validates the constant-value process
+and invokes the C compiler selected by CMake to build a native executable:
+
+```sh
+./tool/build/course_compiler logic/calculation/course.logic -o tool/build/course-run
+./tool/build/course-run
+```
+
+The generated process does not run the previous counter, timing, or formula
+logic; it prints exactly `value=1`. The program accepts no arguments and
+reports `status=error` on stderr if any are supplied. The compiler supports
+this fixed logic form only; it is not a general W compiler.
+
 `logic/calculation/state.logic` performs one iteration per successful run.
 The input data is stored in separate `left` and `right` states. A nested
 calculation state produces `calculation_result`, and the containing process

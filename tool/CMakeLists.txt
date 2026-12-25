@@ -11,6 +11,21 @@ set_target_properties(tool PROPERTIES
     C_EXTENSIONS NO
 )
 
+file(TO_CMAKE_PATH "${CMAKE_C_COMPILER}" LOGIC_HOST_C_COMPILER_PATH)
+file(TO_CMAKE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/course_runtime.c"
+    LOGIC_RUNTIME_SOURCE_PATH)
+add_executable(course_compiler course_compiler.c)
+set_target_properties(course_compiler PROPERTIES
+    C_STANDARD 11
+    C_STANDARD_REQUIRED YES
+    C_EXTENSIONS NO
+)
+target_compile_definitions(course_compiler PRIVATE
+    LOGIC_HOST_C_COMPILER_PATH="${LOGIC_HOST_C_COMPILER_PATH}"
+    LOGIC_RUNTIME_SOURCE_PATH="${LOGIC_RUNTIME_SOURCE_PATH}"
+    LOGIC_HOST_COMPILER_MSVC=$<BOOL:${MSVC}>
+)
+
 if(BUILD_TESTING)
     file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/empty.logic" "")
     add_test(
@@ -250,4 +265,14 @@ if(BUILD_TESTING)
             "${CMAKE_CURRENT_SOURCE_DIR}/tests/division_by_zero.logic"
     )
     set_tests_properties(arithmetic_division_by_zero PROPERTIES WILL_FAIL TRUE)
+
+    add_test(
+        NAME course_logic_compiles_to_native_program
+        COMMAND ${CMAKE_COMMAND}
+            "-DCOMPILER=$<TARGET_FILE:course_compiler>"
+            "-DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/../logic/calculation/course.logic"
+            "-DPROGRAM=${CMAKE_CURRENT_BINARY_DIR}/course-compiler-test/course-program"
+            "-DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}/course-compiler-test"
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/check_course_compiler.cmake"
+    )
 endif()
