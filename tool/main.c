@@ -712,7 +712,8 @@ static bool parse_state_declaration(Parser *parser, const char **filename,
                                     size_t *iterations, size_t *result_count,
                                     size_t *initial_count,
                                     bool *run_status_in_progress,
-                                    bool *direct_resource_run)
+                                    bool *direct_resource_run,
+                                    bool *count_refund_after_process)
 {
     if (!expect_word(parser, "state") ||
         !expect_word(parser, "iterative_calculation") ||
@@ -894,6 +895,7 @@ static bool parse_state_declaration(Parser *parser, const char **filename,
 
     *run_status_in_progress = false;
     *direct_resource_run = false;
+    *count_refund_after_process = false;
     skip_whitespace(parser);
     if (parser->position < parser->length) {
         if (!expect_word(parser, "execution_state") ||
@@ -1148,6 +1150,15 @@ static bool parse_state_declaration(Parser *parser, const char **filename,
             }
             *direct_resource_run = true;
         }
+        skip_whitespace(parser);
+        if (parser->position < parser->length) {
+            if (!expect_word(parser, "count_refund") ||
+                !expect_word(parser, "=") ||
+                !expect_word(parser, "always_after_process")) {
+                return false;
+            }
+            *count_refund_after_process = true;
+        }
         *run_status_in_progress = true;
     }
 
@@ -1269,6 +1280,7 @@ static bool make_state_snapshot(const LogicInputs *inputs,
                                 size_t iterations,
                                 bool run_status_in_progress,
                                 bool direct_resource_run,
+                                bool count_refund_after_process,
                                 bool count_reinitialized,
                                 bool inputs_from_snapshot,
                                 uint64_t count_update_elapsed_ns,
@@ -1286,6 +1298,8 @@ static bool make_state_snapshot(const LogicInputs *inputs,
                            "process_state_result=%.17g\n"
                            "results=%zu\ncalculations=%lld\n"
                            "count=%lld\ncount_reinitialized=%s\n"
+                           "count_refund=%s\n"
+                           "count_process=%s\n"
                            "iterations=%zu\n"
                            "execution_state=completed\n"
                            "run_output=one_run\n"
@@ -1306,9 +1320,8 @@ static bool make_state_snapshot(const LogicInputs *inputs,
                            "counting_phase=run_start\n"
                            "counted_calculation=true\n"
                            "count_before_run=persisted_or_initial\n"
-                           "count_after_run=count_minus_one\n"
+                           "count_after_run=%s\n"
                            "calculation_count_after_run=calculations_plus_one\n"
-                           "count_process=consume_then_calculate\n"
                            "state_process=persist_count_and_calculation\n"
                            "calculation_process=direct_once\n"
                            "run_number=%lld\n"
@@ -1352,10 +1365,23 @@ static bool make_state_snapshot(const LogicInputs *inputs,
                            inputs->arithmetic_operator, calculation_result,
                            run_result, results, calculations, count,
                            count_reinitialized ? "true" : "false",
-                           iterations, calculations, inputs->left,
+                           count_refund_after_process
+                               ? "always_after_process"
+                               : "none",
+                           count_refund_after_process
+                               ? "consume_calculate_refund"
+                               : "consume_then_calculate",
+                           iterations,
+                           count_refund_after_process
+                               ? "count_returned"
+                               : "count_minus_one",
+                           calculations,
+                           inputs->left,
                            inputs->arithmetic_operator, inputs->right,
                            inputs->left, inputs->arithmetic_operator,
-                           inputs->right, run_result, count + 1, count,
+                           inputs->right, run_result,
+                           count + (count_refund_after_process ? 0 : 1),
+                           count,
                            inputs_from_snapshot
                                ? "latest_snapshot"
                                : "command_line",
@@ -1676,6 +1702,115 @@ static bool read_optional_state_file(const char *path, char **contents,
     return read_file(path, contents, length);
 }
 
+static bool record_attribution_failure(const char *path,
+                                      uint64_t calculation_elapsed_ns)
+{
+    char *contents;
+    size_t contents_length;
+    if (!read_file(path, &contents, &contents_length)) {
+        return false;
+    }
+
+    char run_status_line[64];
+    char run_phase_line[64];
+    char elapsed_line[64];
+    char count_process_line[64];
+    char *update_lines[] = {
+        run_status_line, run_phase_line, elapsed_line, count_process_line
+    };
+    const char *update_keys[] = {
+        "run_status=", "run_phase=", "calculation_elapsed_ns=",
+        "count_process="
+    };
+    int update_lengths[] = {
+        snprintf(run_status_line, sizeof(run_status_line), "run_status=failed\n"),
+        snprintf(run_phase_line, sizeof(run_phase_line),
+                 "run_phase=calculation_failed\n"),
+        snprintf(elapsed_line, sizeof(elapsed_line),
+                 "calculation_elapsed_ns=%llu\n",
+                 (unsigned long long)calculation_elapsed_ns),
+        snprintf(count_process_line, sizeof(count_process_line),
+                 "count_process=consume_calculate_refund\n")
+    };
+    size_t update_count = sizeof(update_keys) / sizeof(update_keys[0]);
+    if (contents_length == SIZE_MAX) {
+        fprintf(stderr, "%s: failed run snapshot is too large\n", path);
+        free(contents);
+        return false;
+    }
+    size_t capacity = contents_length + 1;
+    for (size_t i = 0; i < update_count; i++) {
+        if (update_lengths[i] < 0 ||
+            (size_t)update_lengths[i] >= sizeof(run_status_line) ||
+            capacity > SIZE_MAX - (size_t)update_lengths[i]) {
+            fprintf(stderr, "%s: failed run snapshot is too large\n", path);
+            free(contents);
+            return false;
+        }
+        capacity += (size_t)update_lengths[i];
+    }
+    char *updated = malloc(capacity);
+    if (updated == NULL) {
+        fprintf(stderr, "%s: out of memory recording failed run\n", path);
+        free(contents);
+        return false;
+    }
+
+    size_t written = 0;
+    size_t position = 0;
+    bool field_written[4] = {false, false, false, false};
+    while (position < contents_length) {
+        size_t line_start = position;
+        while (position < contents_length && contents[position] != '\n') {
+            position++;
+        }
+        if (position < contents_length) {
+            position++;
+        }
+        size_t line_length = position - line_start;
+        size_t matched_field = update_count;
+        for (size_t i = 0; i < update_count; i++) {
+            size_t key_length = strlen(update_keys[i]);
+            if (line_length >= key_length &&
+                memcmp(contents + line_start, update_keys[i], key_length) == 0) {
+                matched_field = i;
+                break;
+            }
+        }
+        if (matched_field < update_count) {
+            if (field_written[matched_field]) {
+                fprintf(stderr, "%s: duplicate %s in state snapshot\n",
+                        path, update_keys[matched_field]);
+                free(updated);
+                free(contents);
+                return false;
+            }
+            memcpy(updated + written, update_lines[matched_field],
+                   (size_t)update_lengths[matched_field]);
+            written += (size_t)update_lengths[matched_field];
+            field_written[matched_field] = true;
+        } else {
+            memcpy(updated + written, contents + line_start, line_length);
+            written += line_length;
+        }
+    }
+    if (written > 0 && updated[written - 1] != '\n') {
+        updated[written++] = '\n';
+    }
+    for (size_t i = 0; i < update_count; i++) {
+        if (!field_written[i]) {
+            memcpy(updated + written, update_lines[i],
+                   (size_t)update_lengths[i]);
+            written += (size_t)update_lengths[i];
+        }
+    }
+
+    free(contents);
+    bool success = write_state_snapshot(path, updated, written);
+    free(updated);
+    return success;
+}
+
 static bool read_state_calculations(const char *path, const char *contents,
                                    size_t length, long long *calculations)
 {
@@ -1734,6 +1869,7 @@ static bool record_state_calculation_start(const char *path,
                                            size_t initial_count,
                                            const LogicInputs *inputs,
                                            bool reinitialize_on_exhaustion,
+                                           bool count_refund_after_process,
                                            long long *remaining_count,
                                            long long *calculations,
                                            bool *count_reinitialized)
@@ -1775,14 +1911,15 @@ static bool record_state_calculation_start(const char *path,
     char calculations_line[64];
     char count_line[64];
     char count_reinitialized_line[64];
+    char count_refund_line[64];
     char *update_lines[] = {
         left_line, right_line, operator_line, calculations_line, count_line,
-        count_reinitialized_line
+        count_reinitialized_line, count_refund_line
     };
     const char *update_keys[] = {
         "data_state_left=", "data_state_right=",
         "calculation_state_operator=", "calculations=", "count=",
-        "count_reinitialized="
+        "count_reinitialized=", "count_refund="
     };
     int update_lengths[] = {
         snprintf(left_line, sizeof(left_line), "data_state_left=%.17g\n",
@@ -1795,15 +1932,23 @@ static bool record_state_calculation_start(const char *path,
         snprintf(calculations_line, sizeof(calculations_line),
                  "calculations=%lld\n", current_calculations + 1),
         snprintf(count_line, sizeof(count_line),
-                 "count=%lld\n", current_count - 1),
+                 "count=%lld\n",
+                 count_refund_after_process ? current_count : current_count - 1),
         reinitialize_on_exhaustion
             ? snprintf(count_reinitialized_line,
                        sizeof(count_reinitialized_line),
                        "count_reinitialized=%s\n",
                        *count_reinitialized ? "true" : "false")
+            : 0,
+        reinitialize_on_exhaustion
+            ? snprintf(count_refund_line, sizeof(count_refund_line),
+                       "count_refund=%s\n",
+                       count_refund_after_process
+                           ? "always_after_process"
+                           : "none")
             : 0
     };
-    size_t update_count = reinitialize_on_exhaustion ? 6 : 5;
+    size_t update_count = 5 + (reinitialize_on_exhaustion ? 2 : 0);
     if (contents_length > SIZE_MAX - 2) {
         fprintf(stderr, "%s: updated state snapshot is too large\n", path);
         free(contents);
@@ -1829,7 +1974,9 @@ static bool record_state_calculation_start(const char *path,
 
     size_t written = 0;
     size_t position = 0;
-    bool field_written[6] = {false, false, false, false, false, false};
+    bool field_written[7] = {
+        false, false, false, false, false, false, false
+    };
     while (position < contents_length) {
         size_t line_start = position;
         while (position < contents_length && contents[position] != '\n') {
@@ -1894,7 +2041,9 @@ static bool record_state_calculation_start(const char *path,
     bool success = write_state_snapshot(path, updated, written);
     free(updated);
     if (success) {
-        *remaining_count = current_count - 1;
+        *remaining_count = count_refund_after_process
+                               ? current_count
+                               : current_count - 1;
         *calculations = current_calculations + 1;
     }
     return success;
@@ -2326,13 +2475,15 @@ int main(int argc, char **argv)
         size_t initial_count = 0;
         bool run_status_in_progress = false;
         bool direct_resource_run = false;
+        bool count_refund_after_process = false;
         if (state_mode &&
             !parse_state_declaration(&parser, &state_filename,
                                      &state_filename_length,
                                      &state_iterations, &state_results,
                                      &initial_count,
                                      &run_status_in_progress,
-                                     &direct_resource_run)) {
+                                     &direct_resource_run,
+                                     &count_refund_after_process)) {
             fprintf(stderr, "%s: %s at byte %zu\n",
                     argv[1], parser.error_message, parser.error_position);
             free(contents);
@@ -2391,6 +2542,7 @@ int main(int argc, char **argv)
             }
             if (!record_state_calculation_start(state_path, initial_count,
                                                 &inputs, direct_resource_run,
+                                                count_refund_after_process,
                                                 &count, &calculations,
                                                 &count_reinitialized)) {
                 free(state_path);
@@ -2433,6 +2585,29 @@ int main(int argc, char **argv)
                            &next_result, &error_message)) {
                 fprintf(stderr, "%s: %s at iteration %zu\n",
                         argv[1], error_message, iteration + 1);
+                if (direct_resource_run && count_refund_after_process) {
+                    uint64_t calculation_end_ns;
+                    if (!monotonic_nanoseconds(&calculation_end_ns)) {
+                        free(state_path);
+                        free(contents);
+                        return 1;
+                    }
+                    if (calculation_end_ns < calculation_start_ns) {
+                        fprintf(stderr,
+                                "%s: monotonic clock moved backwards\n",
+                                argv[1]);
+                        free(state_path);
+                        free(contents);
+                        return 1;
+                    }
+                    if (!record_attribution_failure(
+                            state_path,
+                            calculation_end_ns - calculation_start_ns)) {
+                        free(state_path);
+                        free(contents);
+                        return 1;
+                    }
+                }
                 free(state_path);
                 free(contents);
                 return 1;
@@ -2463,6 +2638,7 @@ int main(int argc, char **argv)
                                  state_iterations,
                                  run_status_in_progress,
                                  direct_resource_run,
+                                 count_refund_after_process,
                                  count_reinitialized,
                                  inputs_from_snapshot,
                                  count_update_elapsed_ns,
@@ -2492,11 +2668,11 @@ int main(int argc, char **argv)
                     "resource_type=calculation_data "
                     "direct_run=true data_validation=required "
                     "counted_run=true run_is_counted=once "
-                    "count_process=consume_then_calculate "
+                    "count_process=%s "
                     "run_number=%lld input_left=%.15g input_operator=%c "
                     "input_right=%.15g operation_type=arithmetic "
                     "calculation_expression=%.15g%c%.15g output_result=%.15g "
-                    "count_before=%lld count_after=%lld "
+                    "count_before=%lld count_after=%lld%s "
                     "count_reinitialized=%s data_source=%s "
                     "run_structure=one_process_one_calculation_state "
                     "process_instances_per_run=1 "
@@ -2514,9 +2690,16 @@ int main(int argc, char **argv)
                     "count_update_elapsed_ns=%llu\n",
                     inputs.left, inputs.arithmetic_operator, inputs.right,
                     result, result, state_results, calculations, count,
+                    count_refund_after_process
+                        ? "consume_calculate_refund"
+                        : "consume_then_calculate",
                     calculations, inputs.left, inputs.arithmetic_operator,
                     inputs.right, inputs.left, inputs.arithmetic_operator,
-                    inputs.right, result, count + 1, count,
+                    inputs.right, result,
+                    count + (count_refund_after_process ? 0 : 1), count,
+                    count_refund_after_process
+                        ? " count_refund=always_after_process"
+                        : "",
                     count_reinitialized ? "true" : "false",
                     inputs_from_snapshot ? "latest_snapshot" : "command_line",
                     (unsigned long long)calculation_elapsed_ns,

@@ -11,6 +11,7 @@
 | [`course.logic`](./course.logic) | 可编译的固定值流程：关闭计数、计时和计算逻辑，只输出 `value=1`。 |
 | [`state.logic`](./state.logic) | 直接四则运算及持久计量状态流程。 |
 | [`discrete.logic`](./discrete.logic) | 离散的一次直接数据运算流程，复用持久快照并记录每次运行。 |
+| [`attribution.logic`](./attribution.logic) | 对本次运行的直接输入数据执行计算并记录本次运行数据，不拆分各输入的贡献。 |
 | [`arithmetic.state`](./arithmetic.state) | `state.logic` 自动创建和更新的最新状态快照，不保存运行历史。 |
 | `readme.md` | 本目录的行为约定、运行方式和验证说明。 |
 
@@ -85,6 +86,25 @@ run_number=... count=... count_reinitialized=...
 计算失败时不输出成功记录，而报告错误并返回非零状态。
 当 `count` 已为 0 时，资源流程在下一次运行开始将其恢复为初始值 4，再消耗一次；
 该次运行仍正常计入 `calculations`，并通过 `count_reinitialized` 标记是否触发恢复。
+
+## 直接归因计算
+
+### 第一节：直接因素
+
+[`attribution.logic`](./attribution.logic) 将本次运行的 `left`、`operator` 和 `right` 作为直接计算数据，
+执行一次四则运算，记录输入到结果的直接运行关系；不计算或拆分各输入的独立贡献。
+
+### 第二节：运行数据
+
+每次成功运行输出并持久化本次输入、表达式、结果、运行序号及计量数据。命令行可提供完整输入元组；
+全部省略时复用最新快照，部分输入会报错。运行数据仅保留最新快照；此流程与 `resource.logic`
+使用相同的 `arithmetic.state` 快照。
+
+### 第三节：归因因素与状态
+
+一次归因运行是一个过程和一个计算状态。数据因素在运行开始时登记输入并递增 `calculations`；
+计算因素记录计算耗时。计数先用于运行门槛，过程结束时始终归还，因此无论计算成功或失败，
+`count` 的最终值都与本次运行开始时一致。失败仍登记运行输入、计算次数和计时数据，并保留上一次成功结果。
 
 ## 普通算术计算
 

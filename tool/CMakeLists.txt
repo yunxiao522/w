@@ -301,6 +301,15 @@ if(BUILD_TESTING)
     )
 
     add_test(
+        NAME attribution_logic_refunds_count_on_success_and_failure
+        COMMAND ${CMAKE_COMMAND}
+            "-DRUNNER=$<TARGET_FILE:tool>"
+            "-DATTRIBUTION_SOURCE=${CMAKE_CURRENT_SOURCE_DIR}/../logic/calculation/attribution.logic"
+            "-DATTRIBUTION_DIR=${CMAKE_CURRENT_BINARY_DIR}/attribution-test"
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/check_attribution.cmake"
+    )
+
+    add_test(
         NAME arithmetic_operator_precedence
         COMMAND $<TARGET_FILE:tool>
             "${CMAKE_CURRENT_SOURCE_DIR}/tests/arithmetic_precedence.logic"
