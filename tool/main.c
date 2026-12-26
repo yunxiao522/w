@@ -11,6 +11,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
@@ -510,7 +511,9 @@ static bool parse_positive_count(Parser *parser, size_t *count)
 static bool parse_state_declaration(Parser *parser, const char **filename,
                                     size_t *filename_length,
                                     size_t *iterations, size_t *result_count,
-                                    size_t *initial_count)
+                                    size_t *initial_count,
+                                    bool *run_status_in_progress,
+                                    bool *direct_resource_run)
 {
     if (!expect_word(parser, "state") ||
         !expect_word(parser, "iterative_calculation") ||
@@ -690,6 +693,265 @@ static bool parse_state_declaration(Parser *parser, const char **filename,
         return false;
     }
 
+    *run_status_in_progress = false;
+    *direct_resource_run = false;
+    skip_whitespace(parser);
+    if (parser->position < parser->length) {
+        if (!expect_word(parser, "execution_state") ||
+            !expect_word(parser, "=") ||
+            !expect_word(parser, "run_on_input") ||
+            !expect_word(parser, "run_output") ||
+            !expect_word(parser, "=") ||
+            !expect_word(parser, "one_run") ||
+            !expect_word(parser, "run_status") ||
+            !expect_word(parser, "=") ||
+            !expect_word(parser, "completed_on_success")) {
+            return false;
+        }
+        if (parser->position < parser->length) {
+            if (!expect_word(parser, "execution_mode") ||
+                !expect_word(parser, "=") ||
+                !expect_word(parser, "direct") ||
+                !expect_word(parser, "run_phase") ||
+                !expect_word(parser, "=") ||
+            !expect_word(parser, "calculate_persist_output") ||
+                !expect_word(parser, "run_process") ||
+                !expect_word(parser, "=") ||
+                !expect_word(parser, "state_calculation") ||
+                !expect_word(parser, "counting_state") ||
+                !expect_word(parser, "=") ||
+                !expect_word(parser, "count") ||
+                !expect_word(parser, "counting_update") ||
+                !expect_word(parser, "=") ||
+                !expect_word(parser, "at_run_start") ||
+                !expect_word(parser, "counting_rule") ||
+                !expect_word(parser, "=") ||
+                !expect_word(parser, "consume_one") ||
+                !expect_word(parser, "calculation_run") ||
+                !expect_word(parser, "=") ||
+                !expect_word(parser, "one_direct_run") ||
+                !expect_word(parser, "resource_type") ||
+                !expect_word(parser, "=") ||
+                !expect_word(parser, "calculation_data") ||
+                !expect_word(parser, "data_source") ||
+                !expect_word(parser, "=") ||
+                !expect_word(parser, "command_line_or_latest_snapshot") ||
+                !expect_word(parser, "data_fallback") ||
+                !expect_word(parser, "=") ||
+                !expect_word(parser, "latest_snapshot_when_tuple_omitted") ||
+                !expect_word(parser, "data_override") ||
+                !expect_word(parser, "=") ||
+                !expect_word(parser, "complete_command_line_tuple") ||
+                !expect_word(parser, "data_partial_input") ||
+                !expect_word(parser, "=") ||
+                !expect_word(parser, "report_error") ||
+                !expect_word(parser, "direct_run") ||
+                !expect_word(parser, "=") ||
+                !expect_word(parser, "true") ||
+                !expect_word(parser, "calculation_data") ||
+                !expect_word(parser, "=") ||
+                !expect_word(parser, "left_operator_right") ||
+                !expect_word(parser, "data_validation") ||
+                !expect_word(parser, "=") ||
+                !expect_word(parser, "required") ||
+                !expect_word(parser, "operation_type") ||
+                !expect_word(parser, "=") ||
+                !expect_word(parser, "arithmetic") ||
+                !expect_word(parser, "operation_data") ||
+                !expect_word(parser, "=") ||
+                !expect_word(parser, "left_operator_right") ||
+                !expect_word(parser, "operation_operator") ||
+                !expect_word(parser, "=") ||
+                !expect_word(parser, "operator")) {
+                return false;
+            }
+            if (parser->position < parser->length) {
+                if (!expect_word(parser, "counted_run") ||
+                    !expect_word(parser, "=") ||
+                    !expect_word(parser, "true") ||
+                    !expect_word(parser, "run_is_counted") ||
+                    !expect_word(parser, "=") ||
+                    !expect_word(parser, "once") ||
+                    !expect_word(parser, "counting_phase") ||
+                    !expect_word(parser, "=") ||
+                    !expect_word(parser, "run_start") ||
+                    !expect_word(parser, "calculation_count") ||
+                    !expect_word(parser, "=") ||
+                    !expect_word(parser, "calculations") ||
+                    !expect_word(parser, "process_count") ||
+                    !expect_word(parser, "=") ||
+                    !expect_word(parser, "calculations") ||
+                    !expect_word(parser, "counted_calculation") ||
+                    !expect_word(parser, "=") ||
+                    !expect_word(parser, "true") ||
+                    !expect_word(parser, "state_calculation_count") ||
+                    !expect_word(parser, "=") ||
+                    !expect_word(parser, "calculations") ||
+                    !expect_word(parser, "count_before_run") ||
+                    !expect_word(parser, "=") ||
+                    !expect_word(parser, "persisted_or_initial") ||
+                    !expect_word(parser, "count_after_run") ||
+                    !expect_word(parser, "=") ||
+                    !expect_word(parser, "count_minus_one") ||
+                    !expect_word(parser, "calculation_count_after_run") ||
+                    !expect_word(parser, "=") ||
+                    !expect_word(parser, "calculations_plus_one") ||
+                    !expect_word(parser, "process_state") ||
+                    !expect_word(parser, "=") ||
+                    !expect_word(parser, "counting_calculation_process") ||
+                    !expect_word(parser, "count_process") ||
+                    !expect_word(parser, "=") ||
+                    !expect_word(parser, "consume_then_calculate") ||
+                    !expect_word(parser, "state_process") ||
+                    !expect_word(parser, "=") ||
+                    !expect_word(parser, "persist_count_and_calculation") ||
+                    !expect_word(parser, "calculation_process") ||
+                    !expect_word(parser, "=") ||
+                    !expect_word(parser, "direct_once") ||
+                    !expect_word(parser, "run_process_order") ||
+                    !expect_word(parser, "=") ||
+                    !expect_word(parser, "validate_data") ||
+                    !expect_word(parser, "count_at_start") ||
+                    !expect_word(parser, "calculate") ||
+                    !expect_word(parser, "persist_state") ||
+                    !expect_word(parser, "output") ||
+                    !expect_word(parser, "on_calculation_success:") ||
+                    !expect_word(parser, "mark") ||
+                    !expect_word(parser, "run_status") ||
+                    !expect_word(parser, "completed") ||
+                    !expect_word(parser, "persist") ||
+                    !expect_word(parser, "calculation_result") ||
+                    !expect_word(parser, "and") ||
+                    !expect_word(parser, "process_state_result") ||
+                    !expect_word(parser, "keep") ||
+                    !expect_word(parser, "counted_calculation") ||
+                    !expect_word(parser, "true") ||
+                    !expect_word(parser, "on_calculation_failure:") ||
+                    !expect_word(parser, "keep") ||
+                    !expect_word(parser, "count") ||
+                    !expect_word(parser, "consumed") ||
+                    !expect_word(parser, "keep") ||
+                    !expect_word(parser, "calculations") ||
+                    !expect_word(parser, "incremented") ||
+                    !expect_word(parser, "preserve") ||
+                    !expect_word(parser, "previous") ||
+                    !expect_word(parser, "calculation_state_result") ||
+                    !expect_word(parser, "report") ||
+                    !expect_word(parser, "error") ||
+                    !expect_word(parser, "run_data_fields") ||
+                    !expect_word(parser, "=") ||
+                    !expect_word(parser, "run_number") ||
+                    !expect_word(parser, "input_left") ||
+                    !expect_word(parser, "input_operator") ||
+                    !expect_word(parser, "input_right") ||
+                    !expect_word(parser, "operation_type") ||
+                    !expect_word(parser, "calculation_expression") ||
+                    !expect_word(parser, "output_result") ||
+                    !expect_word(parser, "count_before") ||
+                    !expect_word(parser, "count_after") ||
+                    !expect_word(parser, "run_number") ||
+                    !expect_word(parser, "=") ||
+                    !expect_word(parser, "calculations") ||
+                    !expect_word(parser, "run_data_source") ||
+                    !expect_word(parser, "=") ||
+                    !expect_word(parser, "current_invocation") ||
+                    !expect_word(parser, "run_data_persistence") ||
+                    !expect_word(parser, "=") ||
+                    !expect_word(parser, "latest_snapshot") ||
+                    !expect_word(parser, "run_data_history") ||
+                    !expect_word(parser, "=") ||
+                    !expect_word(parser, "disabled") ||
+                    !expect_word(parser, "run_data_on_success") ||
+                    !expect_word(parser, "=") ||
+                    !expect_word(parser, "emit_and_persist") ||
+                    !expect_word(parser, "run_data_on_failure") ||
+                    !expect_word(parser, "=") ||
+                    !expect_word(parser, "update_inputs_and_counters_preserve_last_result") ||
+                    !expect_word(parser, "calculation_expression") ||
+                    !expect_word(parser, "=") ||
+                    !expect_word(parser, "left_operator_right") ||
+                    !expect_word(parser, "count_exhaustion") ||
+                    !expect_word(parser, "=") ||
+                    !expect_word(parser, "reinitialize") ||
+                    !expect_word(parser, "count_reset_value") ||
+                    !expect_word(parser, "=") ||
+                    !expect_word(parser, "initial_count") ||
+                    !expect_word(parser, "count_reinitialize_phase") ||
+                    !expect_word(parser, "=") ||
+                    !expect_word(parser, "next_run_start") ||
+                    !expect_word(parser, "count_reinitialized_run_is_counted") ||
+                    !expect_word(parser, "=") ||
+                    !expect_word(parser, "true") ||
+                    !expect_word(parser, "count_reinitialized") ||
+                    !expect_word(parser, "=") ||
+                    !expect_word(parser, "reported_in_run_data") ||
+                    !expect_word(parser, "run_structure") ||
+                    !expect_word(parser, "=") ||
+                    !expect_word(parser, "one_process_one_calculation_state") ||
+                    !expect_word(parser, "process_instances_per_run") ||
+                    !expect_word(parser, "=") ||
+                    !expect_word(parser, "1") ||
+                    !expect_word(parser, "calculation_state_instances_per_process") ||
+                    !expect_word(parser, "=") ||
+                    !expect_word(parser, "1") ||
+                    !expect_word(parser, "calculation_instances_per_process") ||
+                    !expect_word(parser, "=") ||
+                    !expect_word(parser, "1") ||
+                    !expect_word(parser, "state_process_cardinality") ||
+                    !expect_word(parser, "=") ||
+                    !expect_word(parser, "one_to_one") ||
+                    !expect_word(parser, "state_input_to_calculation") ||
+                    !expect_word(parser, "=") ||
+                    !expect_word(parser, "direct") ||
+                    !expect_word(parser, "calculation_result_to_process") ||
+                    !expect_word(parser, "=") ||
+                    !expect_word(parser, "direct") ||
+                    !expect_word(parser, "timing_scope") ||
+                    !expect_word(parser, "=") ||
+                    !expect_word(parser, "arithmetic_call_only") ||
+                    !expect_word(parser, "timing_clock") ||
+                    !expect_word(parser, "=") ||
+                    !expect_word(parser, "monotonic") ||
+                    !expect_word(parser, "timing_unit") ||
+                    !expect_word(parser, "=") ||
+                    !expect_word(parser, "nanoseconds") ||
+                    !expect_word(parser, "calculation_elapsed_data") ||
+                    !expect_word(parser, "=") ||
+                    !expect_word(parser, "emitted_and_persisted") ||
+                    !expect_word(parser, "hard_real_time_guarantee") ||
+                    !expect_word(parser, "=") ||
+                    !expect_word(parser, "none") ||
+                    !expect_word(parser, "direct_input_data") ||
+                    !expect_word(parser, "=") ||
+                    !expect_word(parser, "left_operator_right") ||
+                    !expect_word(parser, "direct_output_fields") ||
+                    !expect_word(parser, "=") ||
+                    !expect_word(parser, "run_status") ||
+                    !expect_word(parser, "run_number") ||
+                    !expect_word(parser, "calculation_result") ||
+                    !expect_word(parser, "count") ||
+                    !expect_word(parser, "count_update_elapsed_ns") ||
+                    !expect_word(parser, "calculation_elapsed_ns") ||
+                    !expect_word(parser, "direct_output_channel") ||
+                    !expect_word(parser, "=") ||
+                    !expect_word(parser, "stdout") ||
+                    !expect_word(parser, "direct_output_frequency") ||
+                    !expect_word(parser, "=") ||
+                    !expect_word(parser, "once_on_success") ||
+                    !expect_word(parser, "count_timing_scope") ||
+                    !expect_word(parser, "=") ||
+                    !expect_word(parser, "count_state_registration") ||
+                    !expect_word(parser, "count_update_elapsed_data") ||
+                    !expect_word(parser, "=") ||
+                    !expect_word(parser, "emitted_and_persisted")) {
+                    return false;
+                }
+            }
+            *direct_resource_run = true;
+        }
+        *run_status_in_progress = true;
+    }
+
     if (*filename_length != sizeof("arithmetic.state") - 1 ||
         memcmp(*filename, "arithmetic.state", *filename_length) != 0) {
         return set_error(parser, "state filename must be arithmetic.state");
@@ -806,10 +1068,118 @@ static bool make_state_snapshot(const LogicInputs *inputs,
                                 size_t results, long long calculations,
                                 long long count,
                                 size_t iterations,
+                                bool run_status_in_progress,
+                                bool direct_resource_run,
+                                bool count_reinitialized,
+                                bool inputs_from_snapshot,
+                                uint64_t count_update_elapsed_ns,
+                                uint64_t calculation_elapsed_ns,
                                 char *snapshot, size_t capacity,
                                 size_t *length)
 {
-    int written = snprintf(snapshot, capacity,
+    int written;
+    if (run_status_in_progress && direct_resource_run) {
+        written = snprintf(snapshot, capacity,
+                           "data_state_left=%.17g\n"
+                           "data_state_right=%.17g\n"
+                           "calculation_state_operator=%c\n"
+                           "calculation_state_result=%.17g\n"
+                           "process_state_result=%.17g\n"
+                           "results=%zu\ncalculations=%lld\n"
+                           "count=%lld\ncount_reinitialized=%s\n"
+                           "iterations=%zu\n"
+                           "execution_state=completed\n"
+                           "run_output=one_run\n"
+                           "run_status=completed\n"
+                           "execution_mode=direct\n"
+                           "run_phase=calculation_completed\n"
+                           "run_process=state_calculation\n"
+                           "counting_state=count\n"
+                           "counting_update=at_run_start\n"
+                           "counting_rule=consume_one\n"
+                           "calculation_run=one_direct_run\n"
+                           "resource_type=calculation_data\n"
+                           "direct_run=true\n"
+                           "calculation_data=left_operator_right\n"
+                           "data_validation=required\n"
+                           "counted_run=true\n"
+                           "run_is_counted=once\n"
+                           "counting_phase=run_start\n"
+                           "counted_calculation=true\n"
+                           "count_before_run=persisted_or_initial\n"
+                           "count_after_run=count_minus_one\n"
+                           "calculation_count_after_run=calculations_plus_one\n"
+                           "count_process=consume_then_calculate\n"
+                           "state_process=persist_count_and_calculation\n"
+                           "calculation_process=direct_once\n"
+                           "run_number=%lld\n"
+                           "input_left=%.17g\n"
+                           "input_operator=%c\n"
+                           "input_right=%.17g\n"
+                           "operation_type=arithmetic\n"
+                           "calculation_expression=%.17g%c%.17g\n"
+                           "output_result=%.17g\n"
+                           "count_before=%lld\n"
+                           "count_after=%lld\n"
+                           "run_data_source=current_invocation\n"
+                           "run_data_persistence=latest_snapshot\n"
+                           "run_data_history=disabled\n"
+                           "count_exhaustion=reinitialize\n"
+                           "count_reset_value=initial_count\n"
+                           "count_reinitialize_phase=next_run_start\n"
+                           "count_reinitialized_run_is_counted=true\n"
+                           "data_source=%s\n"
+                           "run_structure=one_process_one_calculation_state\n"
+                           "process_instances_per_run=1\n"
+                           "calculation_state_instances_per_process=1\n"
+                           "calculation_instances_per_process=1\n"
+                           "state_process_cardinality=one_to_one\n"
+                           "state_input_to_calculation=direct\n"
+                           "calculation_result_to_process=direct\n"
+                           "calculation_elapsed_ns=%llu\n"
+                           "timing_scope=arithmetic_call_only\n"
+                           "timing_clock=monotonic\n"
+                           "timing_unit=nanoseconds\n"
+                           "hard_real_time_guarantee=none\n"
+                           "direct_input_data=left_operator_right\n"
+                           "direct_output_fields=run_status run_number "
+                           "calculation_result count count_update_elapsed_ns "
+                           "calculation_elapsed_ns\n"
+                           "direct_output_channel=stdout\n"
+                           "direct_output_frequency=once_on_success\n"
+                           "count_timing_scope=count_state_registration\n"
+                           "count_update_elapsed_ns=%llu\n",
+                           inputs->left, inputs->right,
+                           inputs->arithmetic_operator, calculation_result,
+                           run_result, results, calculations, count,
+                           count_reinitialized ? "true" : "false",
+                           iterations, calculations, inputs->left,
+                           inputs->arithmetic_operator, inputs->right,
+                           inputs->left, inputs->arithmetic_operator,
+                           inputs->right, run_result, count + 1, count,
+                           inputs_from_snapshot
+                               ? "latest_snapshot"
+                               : "command_line",
+                           (unsigned long long)calculation_elapsed_ns,
+                           (unsigned long long)count_update_elapsed_ns);
+    } else if (run_status_in_progress) {
+        written = snprintf(snapshot, capacity,
+                           "data_state_left=%.17g\n"
+                           "data_state_right=%.17g\n"
+                           "calculation_state_operator=%c\n"
+                           "calculation_state_result=%.17g\n"
+                           "process_state_result=%.17g\n"
+                           "results=%zu\ncalculations=%lld\n"
+                           "count=%lld\niterations=%zu\n"
+                           "execution_state=in_progress\n"
+                           "run_output=one_run\n"
+                           "run_status=in_progress\n",
+                           inputs->left, inputs->right,
+                           inputs->arithmetic_operator, calculation_result,
+                           run_result, results, calculations, count,
+                           iterations);
+    } else {
+        written = snprintf(snapshot, capacity,
                            "data_state_left=%.17g\n"
                            "data_state_right=%.17g\n"
                            "calculation_state_operator=%c\n"
@@ -821,6 +1191,7 @@ static bool make_state_snapshot(const LogicInputs *inputs,
                            inputs->arithmetic_operator, calculation_result,
                            run_result, results, calculations, count,
                            iterations);
+    }
     if (written < 0 || (size_t)written >= capacity) {
         fprintf(stderr, "state snapshot is too large\n");
         return false;
@@ -1163,16 +1534,23 @@ static bool read_state_calculations(const char *path, const char *contents,
 static bool record_state_calculation_start(const char *path,
                                            size_t initial_count,
                                            const LogicInputs *inputs,
+                                           bool reinitialize_on_exhaustion,
                                            long long *remaining_count,
-                                           long long *calculations)
+                                           long long *calculations,
+                                           bool *count_reinitialized)
 {
+    *count_reinitialized = false;
     long long current_count;
     if (!read_state_count(path, initial_count, &current_count)) {
         return false;
     }
     if (current_count <= 0) {
-        fprintf(stderr, "%s: count must be positive to run\n", path);
-        return false;
+        if (!reinitialize_on_exhaustion) {
+            fprintf(stderr, "%s: count must be positive to run\n", path);
+            return false;
+        }
+        current_count = (long long)initial_count;
+        *count_reinitialized = true;
     }
 
     char *contents;
@@ -1197,12 +1575,15 @@ static bool record_state_calculation_start(const char *path,
     char operator_line[64];
     char calculations_line[64];
     char count_line[64];
+    char count_reinitialized_line[64];
     char *update_lines[] = {
-        left_line, right_line, operator_line, calculations_line, count_line
+        left_line, right_line, operator_line, calculations_line, count_line,
+        count_reinitialized_line
     };
     const char *update_keys[] = {
         "data_state_left=", "data_state_right=",
-        "calculation_state_operator=", "calculations=", "count="
+        "calculation_state_operator=", "calculations=", "count=",
+        "count_reinitialized="
     };
     int update_lengths[] = {
         snprintf(left_line, sizeof(left_line), "data_state_left=%.17g\n",
@@ -1215,16 +1596,22 @@ static bool record_state_calculation_start(const char *path,
         snprintf(calculations_line, sizeof(calculations_line),
                  "calculations=%lld\n", current_calculations + 1),
         snprintf(count_line, sizeof(count_line),
-                 "count=%lld\n", current_count - 1)
+                 "count=%lld\n", current_count - 1),
+        reinitialize_on_exhaustion
+            ? snprintf(count_reinitialized_line,
+                       sizeof(count_reinitialized_line),
+                       "count_reinitialized=%s\n",
+                       *count_reinitialized ? "true" : "false")
+            : 0
     };
+    size_t update_count = reinitialize_on_exhaustion ? 6 : 5;
     if (contents_length > SIZE_MAX - 2) {
         fprintf(stderr, "%s: updated state snapshot is too large\n", path);
         free(contents);
         return false;
     }
     size_t capacity = contents_length + 2;
-    for (size_t i = 0; i < sizeof(update_lengths) /
-                              sizeof(update_lengths[0]); i++) {
+    for (size_t i = 0; i < update_count; i++) {
         if (update_lengths[i] < 0 ||
             (size_t)update_lengths[i] >= sizeof(left_line) ||
             capacity > SIZE_MAX - (size_t)update_lengths[i]) {
@@ -1243,7 +1630,7 @@ static bool record_state_calculation_start(const char *path,
 
     size_t written = 0;
     size_t position = 0;
-    bool field_written[5] = {false, false, false, false, false};
+    bool field_written[6] = {false, false, false, false, false, false};
     while (position < contents_length) {
         size_t line_start = position;
         while (position < contents_length && contents[position] != '\n') {
@@ -1253,9 +1640,8 @@ static bool record_state_calculation_start(const char *path,
             position++;
         }
         size_t line_length = position - line_start;
-        size_t matched_field = sizeof(field_written) /
-                               sizeof(field_written[0]);
-        for (size_t i = 0; i < matched_field; i++) {
+        size_t matched_field = update_count;
+        for (size_t i = 0; i < update_count; i++) {
             size_t key_length = strlen(update_keys[i]);
             if (line_length >= key_length &&
                 memcmp(contents + line_start, update_keys[i], key_length) == 0) {
@@ -1263,8 +1649,7 @@ static bool record_state_calculation_start(const char *path,
                 break;
             }
         }
-        if (matched_field < sizeof(field_written) /
-                                sizeof(field_written[0])) {
+        if (matched_field < update_count) {
             if (field_written[matched_field]) {
                 fprintf(stderr, "%s: duplicate %s in state snapshot\n",
                         path, update_keys[matched_field]);
@@ -1282,8 +1667,7 @@ static bool record_state_calculation_start(const char *path,
                              memcmp(contents + line_start, "iterations=",
                                     sizeof("iterations=") - 1) == 0;
         if (is_iterations) {
-            for (size_t i = 0; i < sizeof(field_written) /
-                                      sizeof(field_written[0]); i++) {
+            for (size_t i = 0; i < update_count; i++) {
                 if (!field_written[i]) {
                     memcpy(updated + written, update_lines[i],
                            (size_t)update_lengths[i]);
@@ -1298,8 +1682,7 @@ static bool record_state_calculation_start(const char *path,
     if (written > 0 && updated[written - 1] != '\n') {
         updated[written++] = '\n';
     }
-    for (size_t i = 0; i < sizeof(field_written) /
-                              sizeof(field_written[0]); i++) {
+    for (size_t i = 0; i < update_count; i++) {
         if (!field_written[i]) {
             memcpy(updated + written, update_lines[i],
                    (size_t)update_lengths[i]);
@@ -1424,6 +1807,79 @@ static bool parse_calculation_input(const char *assignment, const char *value,
     return true;
 }
 
+static bool read_state_calculation_inputs(const char *path,
+                                         LogicInputs *inputs)
+{
+    char *contents;
+    size_t length;
+    if (!read_file(path, &contents, &length)) {
+        return false;
+    }
+
+    const char *keys[] = {
+        "data_state_left=", "calculation_state_operator=",
+        "data_state_right="
+    };
+    const char *names[] = {"left", "operator", "right"};
+    const size_t name_lengths[] = {4, 8, 5};
+    bool found[] = {false, false, false};
+    size_t position = 0;
+    while (position < length) {
+        size_t line_start = position;
+        while (position < length && contents[position] != '\n') {
+            position++;
+        }
+        size_t line_length = position - line_start;
+        if (position < length) {
+            position++;
+        }
+        if (line_length > 0 && contents[line_start + line_length - 1] == '\r') {
+            line_length--;
+        }
+
+        for (size_t field = 0; field < sizeof(keys) / sizeof(keys[0]); field++) {
+            size_t key_length = strlen(keys[field]);
+            if (line_length < key_length ||
+                memcmp(contents + line_start, keys[field], key_length) != 0) {
+                continue;
+            }
+            if (found[field]) {
+                fprintf(stderr, "%s: duplicate saved input '%s'\n",
+                        path, names[field]);
+                free(contents);
+                return false;
+            }
+            size_t value_length = line_length - key_length;
+            char value[128];
+            if (value_length == 0 || value_length >= sizeof(value)) {
+                fprintf(stderr, "%s: invalid saved input '%s'\n",
+                        path, names[field]);
+                free(contents);
+                return false;
+            }
+            memcpy(value, contents + line_start + key_length, value_length);
+            value[value_length] = '\0';
+            if (!parse_calculation_input(names[field], value,
+                                         name_lengths[field], inputs)) {
+                free(contents);
+                return false;
+            }
+            found[field] = true;
+            break;
+        }
+    }
+    free(contents);
+
+    for (size_t field = 0; field < sizeof(found) / sizeof(found[0]); field++) {
+        if (!found[field]) {
+            fprintf(stderr, "%s: saved input '%s' is missing\n",
+                    path, names[field]);
+            return false;
+        }
+    }
+    return true;
+}
+
 static bool is_calculation_input_name(const char *assignment,
                                      size_t name_length)
 {
@@ -1466,6 +1922,52 @@ static bool calculate(double left, char operation, double right,
         return false;
     }
     return true;
+}
+
+static bool monotonic_nanoseconds(uint64_t *timestamp)
+{
+#ifdef _WIN32
+    LARGE_INTEGER frequency;
+    LARGE_INTEGER counter;
+    if (!QueryPerformanceFrequency(&frequency) ||
+        !QueryPerformanceCounter(&counter) ||
+        frequency.QuadPart <= 0 || counter.QuadPart < 0) {
+        fprintf(stderr, "cannot read monotonic clock (error %lu)\n",
+                (unsigned long)GetLastError());
+        return false;
+    }
+    uint64_t ticks = (uint64_t)counter.QuadPart;
+    uint64_t ticks_per_second = (uint64_t)frequency.QuadPart;
+    uint64_t seconds = ticks / ticks_per_second;
+    uint64_t remaining_ticks = ticks % ticks_per_second;
+    if (seconds > UINT64_MAX / UINT64_C(1000000000)) {
+        fprintf(stderr, "monotonic clock value is out of range\n");
+        return false;
+    }
+    uint64_t fraction = (uint64_t)(
+        (long double)remaining_ticks * 1000000000.0L / ticks_per_second);
+    *timestamp = seconds * UINT64_C(1000000000) + fraction;
+    return true;
+#else
+    struct timespec now;
+    if (clock_gettime(CLOCK_MONOTONIC, &now) != 0) {
+        fprintf(stderr, "cannot read monotonic clock: %s\n", strerror(errno));
+        return false;
+    }
+    if (now.tv_sec < 0 ||
+        (uint64_t)now.tv_sec > UINT64_MAX / UINT64_C(1000000000)) {
+        fprintf(stderr, "monotonic clock value is out of range\n");
+        return false;
+    }
+    uint64_t seconds = (uint64_t)now.tv_sec;
+    uint64_t fraction = (uint64_t)now.tv_nsec;
+    if (seconds * UINT64_C(1000000000) > UINT64_MAX - fraction) {
+        fprintf(stderr, "monotonic clock value is out of range\n");
+        return false;
+    }
+    *timestamp = seconds * UINT64_C(1000000000) + fraction;
+    return true;
+#endif
 }
 
 int main(int argc, char **argv)
@@ -1586,11 +2088,15 @@ int main(int argc, char **argv)
         size_t state_iterations = 1;
         size_t state_results = 0;
         size_t initial_count = 0;
+        bool run_status_in_progress = false;
+        bool direct_resource_run = false;
         if (state_mode &&
             !parse_state_declaration(&parser, &state_filename,
                                      &state_filename_length,
                                      &state_iterations, &state_results,
-                                     &initial_count)) {
+                                     &initial_count,
+                                     &run_status_in_progress,
+                                     &direct_resource_run)) {
             fprintf(stderr, "%s: %s at byte %zu\n",
                     argv[1], parser.error_message, parser.error_position);
             free(contents);
@@ -1602,32 +2108,89 @@ int main(int argc, char **argv)
             free(contents);
             return 1;
         }
-        if (!inputs.has_left || !inputs.has_arithmetic_operator ||
-            !inputs.has_right) {
-            fprintf(stderr,
-                    "%s: data calculation requires left, operator, and right inputs\n",
-                    argv[1]);
-            free(contents);
-            return 1;
-        }
+        bool has_any_calculation_input =
+            inputs.has_left || inputs.has_arithmetic_operator || inputs.has_right;
+        bool has_all_calculation_inputs =
+            inputs.has_left && inputs.has_arithmetic_operator && inputs.has_right;
         char *state_path = NULL;
-        long long count = 0;
-        long long calculations = 0;
-        if (state_mode) {
+        bool inputs_from_snapshot = false;
+        if (direct_resource_run && !has_any_calculation_input) {
             if (!make_state_path(argv[1], state_filename,
                                  state_filename_length, &state_path) ||
-                !record_state_calculation_start(state_path, initial_count,
-                                                &inputs, &count,
-                                                &calculations)) {
+                !read_state_calculation_inputs(state_path, &inputs)) {
                 free(state_path);
                 free(contents);
                 return 1;
+            }
+            inputs_from_snapshot = true;
+            has_all_calculation_inputs = true;
+        }
+        if (!has_all_calculation_inputs) {
+            fprintf(stderr,
+                    "%s: provide left, operator, and right together; "
+                    "resource logic can reuse the latest saved inputs when all are omitted\n",
+                    argv[1]);
+            free(state_path);
+            free(contents);
+            return 1;
+        }
+        long long count = 0;
+        long long calculations = 0;
+        bool count_reinitialized = false;
+        uint64_t count_update_elapsed_ns = 0;
+        if (state_mode) {
+            if (state_path == NULL &&
+                !make_state_path(argv[1], state_filename,
+                                 state_filename_length, &state_path)) {
+                free(state_path);
+                free(contents);
+                return 1;
+            }
+            uint64_t count_update_start_ns = 0;
+            if (direct_resource_run &&
+                !monotonic_nanoseconds(&count_update_start_ns)) {
+                free(state_path);
+                free(contents);
+                return 1;
+            }
+            if (!record_state_calculation_start(state_path, initial_count,
+                                                &inputs, direct_resource_run,
+                                                &count, &calculations,
+                                                &count_reinitialized)) {
+                free(state_path);
+                free(contents);
+                return 1;
+            }
+            if (direct_resource_run) {
+                uint64_t count_update_end_ns;
+                if (!monotonic_nanoseconds(&count_update_end_ns)) {
+                    free(state_path);
+                    free(contents);
+                    return 1;
+                }
+                if (count_update_end_ns < count_update_start_ns) {
+                    fprintf(stderr, "%s: monotonic clock moved backwards\n",
+                            argv[1]);
+                    free(state_path);
+                    free(contents);
+                    return 1;
+                }
+                count_update_elapsed_ns =
+                    count_update_end_ns - count_update_start_ns;
             }
         }
         double result;
         const char *error_message = NULL;
         result = inputs.left;
         size_t run_iterations = state_mode ? state_iterations : 1;
+        uint64_t calculation_start_ns = 0;
+        uint64_t calculation_elapsed_ns = 0;
+        if (direct_resource_run &&
+            !monotonic_nanoseconds(&calculation_start_ns)) {
+            free(state_path);
+            free(contents);
+            return 1;
+        }
         for (size_t iteration = 0; iteration < run_iterations; iteration++) {
             double next_result;
             if (!calculate(inputs.left, inputs.arithmetic_operator, inputs.right,
@@ -1640,12 +2203,34 @@ int main(int argc, char **argv)
             }
             result = next_result;
         }
-        char snapshot[512];
+        if (direct_resource_run) {
+            uint64_t calculation_end_ns;
+            if (!monotonic_nanoseconds(&calculation_end_ns)) {
+                free(state_path);
+                free(contents);
+                return 1;
+            }
+            if (calculation_end_ns < calculation_start_ns) {
+                fprintf(stderr, "%s: monotonic clock moved backwards\n",
+                        argv[1]);
+                free(state_path);
+                free(contents);
+                return 1;
+            }
+            calculation_elapsed_ns = calculation_end_ns - calculation_start_ns;
+        }
+        char snapshot[2048];
         size_t snapshot_length;
         if (state_mode &&
             !make_state_snapshot(&inputs, result, result, state_results,
                                  calculations, count,
                                  state_iterations,
+                                 run_status_in_progress,
+                                 direct_resource_run,
+                                 count_reinitialized,
+                                 inputs_from_snapshot,
+                                 count_update_elapsed_ns,
+                                 calculation_elapsed_ns,
                                  snapshot, sizeof(snapshot), &snapshot_length)) {
             free(state_path);
             free(contents);
@@ -1661,10 +2246,57 @@ int main(int argc, char **argv)
         free(state_path);
         int output_status;
         if (state_mode) {
-            output_status = printf(
-                "calculation_result=%.15g run_result=%.15g "
-                "results=%zu calculations=%lld count=%lld\n",
-                result, result, state_results, calculations, count);
+            if (direct_resource_run) {
+                output_status = printf(
+                    "left=%.15g operator=%c right=%.15g "
+                    "calculation_result=%.15g run_result=%.15g "
+                    "results=%zu calculations=%lld count=%lld "
+                    "run_status=completed execution_state=completed "
+                    "execution_mode=direct run_phase=calculation_completed "
+                    "resource_type=calculation_data "
+                    "direct_run=true data_validation=required "
+                    "counted_run=true run_is_counted=once "
+                    "count_process=consume_then_calculate "
+                    "run_number=%lld input_left=%.15g input_operator=%c "
+                    "input_right=%.15g operation_type=arithmetic "
+                    "calculation_expression=%.15g%c%.15g output_result=%.15g "
+                    "count_before=%lld count_after=%lld "
+                    "count_reinitialized=%s data_source=%s "
+                    "run_structure=one_process_one_calculation_state "
+                    "process_instances_per_run=1 "
+                    "calculation_state_instances_per_process=1 "
+                    "calculation_instances_per_process=1 "
+                    "state_process_cardinality=one_to_one "
+                    "state_input_to_calculation=direct "
+                    "calculation_result_to_process=direct "
+                    "calculation_elapsed_ns=%llu timing_clock=monotonic "
+                    "timing_unit=nanoseconds hard_real_time_guarantee=none "
+                    "direct_input_data=left_operator_right "
+                    "direct_output_channel=stdout "
+                    "direct_output_frequency=once_on_success "
+                    "count_timing_scope=count_state_registration "
+                    "count_update_elapsed_ns=%llu\n",
+                    inputs.left, inputs.arithmetic_operator, inputs.right,
+                    result, result, state_results, calculations, count,
+                    calculations, inputs.left, inputs.arithmetic_operator,
+                    inputs.right, inputs.left, inputs.arithmetic_operator,
+                    inputs.right, result, count + 1, count,
+                    count_reinitialized ? "true" : "false",
+                    inputs_from_snapshot ? "latest_snapshot" : "command_line",
+                    (unsigned long long)calculation_elapsed_ns,
+                    (unsigned long long)count_update_elapsed_ns);
+            } else if (run_status_in_progress) {
+                output_status = printf(
+                    "calculation_result=%.15g run_result=%.15g "
+                    "results=%zu calculations=%lld count=%lld "
+                    "run_status=in_progress\n",
+                    result, result, state_results, calculations, count);
+            } else {
+                output_status = printf(
+                    "calculation_result=%.15g run_result=%.15g "
+                    "results=%zu calculations=%lld count=%lld\n",
+                    result, result, state_results, calculations, count);
+            }
         } else {
             output_status = printf("result=%.15g calculations=%zu\n", result,
                                    calculation_count);

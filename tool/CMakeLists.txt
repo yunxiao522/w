@@ -251,6 +251,15 @@ if(BUILD_TESTING)
     )
 
     add_test(
+        NAME resource_logic_direct_calculation
+        COMMAND ${CMAKE_COMMAND}
+            "-DRUNNER=$<TARGET_FILE:tool>"
+            "-DRESOURCE_SOURCE=${CMAKE_CURRENT_SOURCE_DIR}/../logic/calculation/resource.logic"
+            "-DRESOURCE_DIR=${CMAKE_CURRENT_BINARY_DIR}/resource-test"
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/check_resource.cmake"
+    )
+
+    add_test(
         NAME arithmetic_operator_precedence
         COMMAND $<TARGET_FILE:tool>
             "${CMAKE_CURRENT_SOURCE_DIR}/tests/arithmetic_precedence.logic"
