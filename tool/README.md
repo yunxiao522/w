@@ -49,6 +49,17 @@ This prints `result=36 calculations=1`. The count is declared by the text and
 applies to each successful run; it is not a cumulative count persisted across
 executions.
 
+The direct calculation-value deduplicator accepts a comma-separated list of
+finite numbers and preserves the first occurrence of each numeric value:
+
+```sh
+./tool/build/tool logic/calculation/de-weight.logic \
+    calculation_values=12,36,12,0,-0,36
+```
+
+This prints `unique_values=[12,36,0] unique_count=3`. An empty value list is
+valid and produces `unique_values=[] unique_count=0`.
+
 ## Compile course logic to a native program
 
 `course_compiler` is a small C bootstrap compiler for the fixed

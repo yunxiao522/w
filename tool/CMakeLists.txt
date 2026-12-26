@@ -206,6 +206,47 @@ if(BUILD_TESTING)
     )
 
     add_test(
+        NAME deweight_calculation_values_stable_deduplication
+        COMMAND $<TARGET_FILE:tool>
+            "${CMAKE_CURRENT_SOURCE_DIR}/../logic/calculation/de-weight.logic"
+            calculation_values=12,36,12,0,-0,36
+    )
+    set_tests_properties(deweight_calculation_values_stable_deduplication
+        PROPERTIES PASS_REGULAR_EXPRESSION
+            "unique_values=\\[12,36,0\\] unique_count=3"
+    )
+
+    add_test(
+        NAME deweight_calculation_values_empty_input
+        COMMAND $<TARGET_FILE:tool>
+            "${CMAKE_CURRENT_SOURCE_DIR}/../logic/calculation/de-weight.logic"
+            calculation_values=
+    )
+    set_tests_properties(deweight_calculation_values_empty_input
+        PROPERTIES PASS_REGULAR_EXPRESSION
+            "unique_values=\\[\\] unique_count=0"
+    )
+
+    add_test(
+        NAME deweight_calculation_values_rejects_nonfinite_input
+        COMMAND $<TARGET_FILE:tool>
+            "${CMAKE_CURRENT_SOURCE_DIR}/../logic/calculation/de-weight.logic"
+            calculation_values=1,nan
+    )
+    set_tests_properties(deweight_calculation_values_rejects_nonfinite_input
+        PROPERTIES WILL_FAIL TRUE
+    )
+
+    add_test(
+        NAME deweight_calculation_values_requires_input
+        COMMAND $<TARGET_FILE:tool>
+            "${CMAKE_CURRENT_SOURCE_DIR}/../logic/calculation/de-weight.logic"
+    )
+    set_tests_properties(deweight_calculation_values_requires_input
+        PROPERTIES WILL_FAIL TRUE
+    )
+
+    add_test(
         NAME arithmetic_data_requires_count_rule
         COMMAND $<TARGET_FILE:tool>
             "${CMAKE_CURRENT_SOURCE_DIR}/tests/arithmetic_missing_count.logic"

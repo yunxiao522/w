@@ -7,6 +7,7 @@
 | 文件 | 职责 |
 | --- | --- |
 | [`arithmetic.logic`](./arithmetic.logic) | 无持久状态的单次四则运算。 |
+| [`de-weight.logic`](./de-weight.logic) | 对输入的计算值执行单次稳定去重，保留首次出现顺序，可由 C 运行器直接运行。 |
 | [`course.logic`](./course.logic) | 可编译的固定值流程：关闭计数、计时和计算逻辑，只输出 `value=1`。 |
 | [`state.logic`](./state.logic) | 直接四则运算及持久计量状态流程。 |
 | [`discrete.logic`](./discrete.logic) | 离散的一次直接数据运算流程，复用持久快照并记录每次运行。 |
@@ -108,6 +109,22 @@ output result calculations
 
 ```text
 result=36 calculations=1
+```
+
+## 计算值去重
+
+`de-weight.logic` 接受逗号分隔的有限数值计算结果，按数值相等去重并保留首次出现顺序；
+正零和负零视为相同值。空输入有效，输出空列表；无效或非有限数值会报告错误并返回非零状态。
+每次调用只处理本次输入，不保存状态或跨运行去重。
+
+```sh
+./tool/build/tool logic/calculation/de-weight.logic calculation_values=12,36,12,0,-0,36
+```
+
+输出：
+
+```text
+unique_values=[12,36,0] unique_count=3
 ```
 
 ## `course.logic` 本机编译

@@ -1,0 +1,31 @@
+input calculation_values
+calculate stable_unique calculation_values
+count 1
+output unique_values unique_count
+
+state direct_deduplication
+
+execution_mode = direct
+run_output = one_run
+run_process = deduplicate_calculation_values
+run_process_order = validate_input deduplicate emit_output
+calculation_value_source = input
+input_shape = ordered_sequence
+input_value_type = finite_number
+input_values_are = completed_calculation_results
+deduplication_key = calculation_value
+deduplication_method = stable_first_occurrence
+equality = exact_numeric_value
+zero_equality = positive_and_negative_zero_are_equal
+output_order = order_of_first_occurrence
+empty_input = valid_empty_result
+unique_count = number_of_unique_values
+history = disabled
+persistence = none
+deduplicate_across_runs = false
+invalid_input = report_error_without_success_output
+
+fields calculation_values unique_values unique_count
+
+status = implemented_in_C_logic_runner
+w_runtime = not_implemented

@@ -4,6 +4,7 @@
 
 #include <ctype.h>
 #include <errno.h>
+#include <float.h>
 #include <limits.h>
 #include <math.h>
 #include <stdbool.h>
@@ -42,7 +43,14 @@ typedef struct {
     bool has_left;
     bool has_right;
     bool has_arithmetic_operator;
+    const char *calculation_values;
+    bool has_calculation_values;
 } LogicInputs;
+
+typedef struct {
+    double value;
+    size_t index;
+} IndexedCalculationValue;
 
 typedef struct {
     const char *input;
@@ -465,6 +473,197 @@ static bool parse_data_calculation_header(Parser *parser,
     return expect_word(parser, "output") &&
            expect_word(parser, "result") &&
            expect_word(parser, "calculations");
+}
+
+static bool parse_deweight_logic(Parser *parser)
+{
+    static const char *const expected[] = {
+        "calculation_values", "calculate", "stable_unique",
+        "calculation_values", "count", "1", "output", "unique_values",
+        "unique_count", "state", "direct_deduplication", "execution_mode",
+        "=", "direct", "run_output", "=", "one_run", "run_process", "=",
+        "deduplicate_calculation_values", "run_process_order", "=",
+        "validate_input", "deduplicate", "emit_output",
+        "calculation_value_source", "=", "input", "input_shape", "=",
+        "ordered_sequence", "input_value_type", "=", "finite_number",
+        "input_values_are", "=", "completed_calculation_results",
+        "deduplication_key", "=", "calculation_value",
+        "deduplication_method", "=", "stable_first_occurrence", "equality",
+        "=", "exact_numeric_value", "zero_equality", "=",
+        "positive_and_negative_zero_are_equal", "output_order", "=",
+        "order_of_first_occurrence", "empty_input", "=", "valid_empty_result",
+        "unique_count", "=", "number_of_unique_values", "history", "=",
+        "disabled", "persistence", "=", "none", "deduplicate_across_runs",
+        "=", "false", "invalid_input", "=",
+        "report_error_without_success_output", "fields", "calculation_values",
+        "unique_values", "unique_count", "status", "=",
+        "implemented_in_C_logic_runner", "w_runtime", "=", "not_implemented"
+    };
+
+    for (size_t i = 0; i < sizeof(expected) / sizeof(expected[0]); i++) {
+        if (!expect_word(parser, expected[i])) {
+            return false;
+        }
+    }
+    skip_whitespace(parser);
+    if (parser->position != parser->length) {
+        return set_error(parser, "unexpected trailing calculation directive");
+    }
+    return true;
+}
+
+static int compare_indexed_calculation_values(const void *left,
+                                              const void *right)
+{
+    const IndexedCalculationValue *left_value = left;
+    const IndexedCalculationValue *right_value = right;
+    if (left_value->value < right_value->value) {
+        return -1;
+    }
+    if (left_value->value > right_value->value) {
+        return 1;
+    }
+    if (left_value->index < right_value->index) {
+        return -1;
+    }
+    return left_value->index > right_value->index;
+}
+
+static bool run_deweight_logic(const char *path, const LogicInputs *inputs)
+{
+    if (!inputs->has_calculation_values) {
+        fprintf(stderr, "%s: missing input value for 'calculation_values'\n",
+                path);
+        return false;
+    }
+
+    Parser value_parser = {
+        .input = inputs->calculation_values,
+        .length = strlen(inputs->calculation_values),
+        .position = 0,
+        .parenthesis_depth = 0,
+        .error_position = 0,
+        .error_message = NULL,
+        .inputs = inputs,
+    };
+    double *values = NULL;
+    size_t value_count = 0;
+    size_t value_capacity = 0;
+    skip_whitespace(&value_parser);
+    while (value_parser.position < value_parser.length) {
+        double value;
+        if (!parse_arithmetic_unary(&value_parser, &value)) {
+            fprintf(stderr, "%s: invalid calculation_values: %s at byte %zu\n",
+                    path, value_parser.error_message,
+                    value_parser.error_position);
+            free(values);
+            return false;
+        }
+        if (value_count == value_capacity) {
+            size_t next_capacity = value_capacity == 0 ? 8 : value_capacity * 2;
+            if (next_capacity < value_capacity ||
+                next_capacity > SIZE_MAX / sizeof(*values)) {
+                fprintf(stderr, "%s: too many calculation values\n", path);
+                free(values);
+                return false;
+            }
+            double *next_values =
+                realloc(values, next_capacity * sizeof(*values));
+            if (next_values == NULL) {
+                fprintf(stderr, "%s: out of memory reading calculation values\n",
+                        path);
+                free(values);
+                return false;
+            }
+            values = next_values;
+            value_capacity = next_capacity;
+        }
+        values[value_count++] = value;
+
+        skip_whitespace(&value_parser);
+        if (value_parser.position == value_parser.length) {
+            break;
+        }
+        if (value_parser.input[value_parser.position] != ',') {
+            value_parser.error_position = value_parser.position;
+            fprintf(stderr,
+                    "%s: expected ',' between calculation values at byte %zu\n",
+                    path, value_parser.error_position);
+            free(values);
+            return false;
+        }
+        value_parser.position++;
+        skip_whitespace(&value_parser);
+        if (value_parser.position == value_parser.length) {
+            fprintf(stderr,
+                    "%s: calculation_values must not end with ',' at byte %zu\n",
+                    path, value_parser.position);
+            free(values);
+            return false;
+        }
+    }
+
+    IndexedCalculationValue *sorted_values = NULL;
+    bool *first_occurrences = NULL;
+    if (value_count > 0) {
+        if (value_count > SIZE_MAX / sizeof(*sorted_values) ||
+            value_count > SIZE_MAX / sizeof(*first_occurrences)) {
+            fprintf(stderr, "%s: too many calculation values\n", path);
+            free(values);
+            return false;
+        }
+        sorted_values = malloc(value_count * sizeof(*sorted_values));
+        first_occurrences = calloc(value_count, sizeof(*first_occurrences));
+        if (sorted_values == NULL || first_occurrences == NULL) {
+            fprintf(stderr, "%s: out of memory deduplicating values\n", path);
+            free(sorted_values);
+            free(first_occurrences);
+            free(values);
+            return false;
+        }
+        for (size_t i = 0; i < value_count; i++) {
+            sorted_values[i] = (IndexedCalculationValue){values[i], i};
+        }
+        qsort(sorted_values, value_count, sizeof(*sorted_values),
+              compare_indexed_calculation_values);
+    }
+
+    size_t unique_count = 0;
+    for (size_t i = 0; i < value_count;) {
+        size_t next = i + 1;
+        while (next < value_count &&
+               sorted_values[next].value == sorted_values[i].value) {
+            next++;
+        }
+        first_occurrences[sorted_values[i].index] = true;
+        unique_count++;
+        i = next;
+    }
+
+    bool success = printf("unique_values=[") >= 0;
+    bool first_output = true;
+    for (size_t i = 0; success && i < value_count; i++) {
+        if (!first_occurrences[i]) {
+            continue;
+        }
+        if ((!first_output && putchar(',') == EOF) ||
+            printf("%.*g", DBL_DECIMAL_DIG, values[i]) < 0) {
+            success = false;
+            break;
+        }
+        first_output = false;
+    }
+    if (success &&
+        printf("] unique_count=%zu\n", unique_count) < 0) {
+        success = false;
+    }
+    if (!success) {
+        perror("stdout");
+    }
+    free(sorted_values);
+    free(first_occurrences);
+    free(values);
+    return success;
 }
 
 static bool consume_word(Parser *parser, const char **word, size_t *length)
@@ -1891,6 +2090,13 @@ static bool is_calculation_input_name(const char *assignment,
             memcmp(assignment, "right", name_length) == 0);
 }
 
+static bool is_calculation_values_input_name(const char *assignment,
+                                             size_t name_length)
+{
+    return name_length == sizeof("calculation_values") - 1 &&
+           memcmp(assignment, "calculation_values", name_length) == 0;
+}
+
 static bool calculate(double left, char operation, double right,
                       double *result, const char **error_message)
 {
@@ -1977,7 +2183,8 @@ int main(int argc, char **argv)
                 "usage: %s <logic-file> [runtime_is_w=true|false] "
                 "[program_is_w=true|false] [direct_logic_run=true|false] "
                 "[this_run_counts_once=true|false] [run_count=<integer>] "
-                "[left=<number>] [operator=+|-|*|/] [right=<number>]\n",
+                "[left=<number>] [operator=+|-|*|/] [right=<number>] "
+                "[calculation_values=<number>[,...]]\n",
                 argv[0]);
         return 2;
     }
@@ -2020,6 +2227,14 @@ int main(int argc, char **argv)
             }
             inputs.run_count = run_count;
             inputs.has_run_count = true;
+        } else if (is_calculation_values_input_name(assignment,
+                                                    name_length)) {
+            if (inputs.has_calculation_values) {
+                fprintf(stderr, "duplicate input: calculation_values\n");
+                return 2;
+            }
+            inputs.calculation_values = value;
+            inputs.has_calculation_values = true;
         } else if (is_calculation_input_name(assignment, name_length)) {
             if (!parse_calculation_input(assignment, value, name_length,
                                          &inputs)) {
@@ -2055,11 +2270,20 @@ int main(int argc, char **argv)
 
     bool arithmetic_mode = false;
     bool data_calculation_mode = false;
+    bool deweight_mode = false;
     size_t directive_start = parser.position;
     if (consume_literal(&parser, "input") &&
         parser.position < parser.length &&
         isspace((unsigned char)parser.input[parser.position])) {
         data_calculation_mode = true;
+        size_t input_declaration_position = parser.position;
+        skip_whitespace(&parser);
+        if (consume_literal(&parser, "calculation_values") &&
+            (parser.position == parser.length ||
+             isspace((unsigned char)parser.input[parser.position]))) {
+            deweight_mode = true;
+        }
+        parser.position = input_declaration_position;
     } else {
         parser.position = directive_start;
         if (consume_literal(&parser, "calc") &&
@@ -2072,6 +2296,18 @@ int main(int argc, char **argv)
     }
 
     bool parsed;
+    if (deweight_mode) {
+        parsed = parse_deweight_logic(&parser);
+        if (!parsed) {
+            fprintf(stderr, "%s: %s at byte %zu\n",
+                    argv[1], parser.error_message, parser.error_position);
+            free(contents);
+            return 1;
+        }
+        free(contents);
+        return run_deweight_logic(argv[1], &inputs) ? 0 : 1;
+    }
+
     if (data_calculation_mode) {
         size_t calculation_count;
         parsed = parse_data_calculation_header(&parser, &calculation_count);
