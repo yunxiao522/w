@@ -12,7 +12,7 @@
 | [`arithmetic.state`](./arithmetic.state) | `state.logic` 自动创建和更新的最新状态快照，不保存运行历史。 |
 | `readme.md` | 本目录的行为约定、运行方式和验证说明。 |
 
-## 资源直接计算
+## 资产直接计算
 
 [`resource.logic`](./resource.logic) 是直接运行的数据计算资源。调用方通过命令行提供
 `left`、`right` 和 `operator`；运行开始时消耗持久计数，执行一次状态内算术计算，

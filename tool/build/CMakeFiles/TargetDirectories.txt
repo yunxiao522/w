@@ -27,6 +27,7 @@
 /mnt/j/object/w/tool/build/CMakeFiles/ContinuousMemCheck.dir
 /mnt/j/object/w/tool/build/CMakeFiles/ContinuousSubmit.dir
 /mnt/j/object/w/tool/build/CMakeFiles/tool.dir
+/mnt/j/object/w/tool/build/CMakeFiles/course_compiler.dir
 /mnt/j/object/w/tool/build/CMakeFiles/test.dir
 /mnt/j/object/w/tool/build/CMakeFiles/edit_cache.dir
 /mnt/j/object/w/tool/build/CMakeFiles/rebuild_cache.dir

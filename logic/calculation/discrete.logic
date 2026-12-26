@@ -1,0 +1,120 @@
+input left operator right
+calculate left operator right
+count 1
+output result calculations
+
+state iterative_calculation
+iteration_mode = repeat_same_inputs
+iteration_count = 1
+state_value = calculation_result
+input_states = left right
+output_states = calculation_result run_result
+process_state = contains_calculation_state
+data_states = left right
+calculation_logic = arithmetic.logic
+calculation_mode = direct
+health_threshold = none
+result_availability = may_fail
+calculation_failure = report_error_preserve_calculation_state
+calculation_state_update = only_after_success
+data_state_update = at_run_start
+
+fields data_state_left data_state_right calculation_state_operator calculation_state_result process_state_result results calculations count iterations
+results = 2
+initial_count = 4
+count_initialization = persisted_value_else_initial
+count_type = scalar_number
+count_is_state = true
+metering_state = count
+calculation_count_state = calculations
+calculations_initial = 0
+count_update = consume_one_at_run_start
+count_increase = prohibited
+calculations_update = increment_one_at_run_start
+count_minimum = 1
+count_controls_execution = true
+count_on_calculation_failure = consumed
+calculations_on_calculation_failure = incremented
+history = disabled
+storage_file = arithmetic.state
+
+commit: write complete snapshot to temporary file in the same directory synchronize temporary file before replacement atomically replace storage_file with temporary file synchronize parent directory where supported
+on_pre_commit_failure: preserve previous storage_file report the error; do not report a successful state update
+post_replace_sync_failure: report the error and that durability is uncertain; the replacement may be visible
+
+references: https://pubs.opengroup.org/onlinepubs/9799919799/functions/rename.html https://pubs.opengroup.org/onlinepubs/9799919799/functions/fsync.html
+status = implemented_in_C_logic_runner
+w_runtime = not_implemented
+final_runtime = direct_metered_calculation
+
+execution_state = run_on_input
+run_output = one_run
+run_status = completed_on_success
+execution_mode = direct
+run_phase = calculate_persist_output
+run_process = state_calculation
+counting_state = count
+counting_update = at_run_start
+counting_rule = consume_one
+calculation_run = one_direct_run
+resource_type = calculation_data
+data_source = command_line_or_latest_snapshot
+data_fallback = latest_snapshot_when_tuple_omitted
+data_override = complete_command_line_tuple
+data_partial_input = report_error
+direct_run = true
+calculation_data = left_operator_right
+data_validation = required
+operation_type = arithmetic
+operation_data = left_operator_right
+operation_operator = operator
+counted_run = true
+run_is_counted = once
+counting_phase = run_start
+calculation_count = calculations
+process_count = calculations
+counted_calculation = true
+state_calculation_count = calculations
+count_before_run = persisted_or_initial
+count_after_run = count_minus_one
+calculation_count_after_run = calculations_plus_one
+
+process_state = counting_calculation_process
+count_process = consume_then_calculate
+state_process = persist_count_and_calculation
+calculation_process = direct_once
+run_process_order = validate_data count_at_start calculate persist_state output
+on_calculation_success: mark run_status completed persist calculation_result and process_state_result keep counted_calculation true
+on_calculation_failure: keep count consumed keep calculations incremented preserve previous calculation_state_result report error
+
+run_data_fields = run_number input_left input_operator input_right operation_type calculation_expression output_result count_before count_after
+run_number = calculations
+run_data_source = current_invocation
+run_data_persistence = latest_snapshot
+run_data_history = disabled
+run_data_on_success = emit_and_persist
+run_data_on_failure = update_inputs_and_counters_preserve_last_result
+calculation_expression = left_operator_right
+count_exhaustion = reinitialize
+count_reset_value = initial_count
+count_reinitialize_phase = next_run_start
+count_reinitialized_run_is_counted = true
+count_reinitialized = reported_in_run_data
+run_structure = one_process_one_calculation_state
+process_instances_per_run = 1
+calculation_state_instances_per_process = 1
+calculation_instances_per_process = 1
+state_process_cardinality = one_to_one
+state_input_to_calculation = direct
+calculation_result_to_process = direct
+timing_scope = arithmetic_call_only
+timing_clock = monotonic
+timing_unit = nanoseconds
+calculation_elapsed_data = emitted_and_persisted
+hard_real_time_guarantee = none
+direct_input_data = left_operator_right
+direct_output_fields = run_status run_number calculation_result count count_update_elapsed_ns calculation_elapsed_ns
+direct_output_channel = stdout
+direct_output_frequency = once_on_success
+count_timing_scope = count_state_registration
+count_update_elapsed_data = emitted_and_persisted

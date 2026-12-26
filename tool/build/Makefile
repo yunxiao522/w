@@ -503,6 +503,43 @@ tool/fast:
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/tool.dir/build.make CMakeFiles/tool.dir/build
 .PHONY : tool/fast
 
+#=============================================================================
+# Target rules for targets named course_compiler
+
+# Build rule for target.
+course_compiler: cmake_check_build_system
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/Makefile2 course_compiler
+.PHONY : course_compiler
+
+# fast build rule for target.
+course_compiler/fast:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/course_compiler.dir/build.make CMakeFiles/course_compiler.dir/build
+.PHONY : course_compiler/fast
+
+course_compiler.o: course_compiler.c.o
+.PHONY : course_compiler.o
+
+# target to build an object file
+course_compiler.c.o:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/course_compiler.dir/build.make CMakeFiles/course_compiler.dir/course_compiler.c.o
+.PHONY : course_compiler.c.o
+
+course_compiler.i: course_compiler.c.i
+.PHONY : course_compiler.i
+
+# target to preprocess a source file
+course_compiler.c.i:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/course_compiler.dir/build.make CMakeFiles/course_compiler.dir/course_compiler.c.i
+.PHONY : course_compiler.c.i
+
+course_compiler.s: course_compiler.c.s
+.PHONY : course_compiler.s
+
+# target to generate assembly for a file
+course_compiler.c.s:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/course_compiler.dir/build.make CMakeFiles/course_compiler.dir/course_compiler.c.s
+.PHONY : course_compiler.c.s
+
 main.o: main.c.o
 .PHONY : main.o
 
@@ -564,7 +601,11 @@ help:
 	@echo "... NightlySubmit"
 	@echo "... NightlyTest"
 	@echo "... NightlyUpdate"
+	@echo "... course_compiler"
 	@echo "... tool"
+	@echo "... course_compiler.o"
+	@echo "... course_compiler.i"
+	@echo "... course_compiler.s"
 	@echo "... main.o"
 	@echo "... main.i"
 	@echo "... main.s"

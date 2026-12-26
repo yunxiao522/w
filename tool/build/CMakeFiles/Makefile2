@@ -64,10 +64,12 @@ CMAKE_BINARY_DIR = /mnt/j/object/w/tool/build
 
 # The main recursive "all" target.
 all: CMakeFiles/tool.dir/all
+all: CMakeFiles/course_compiler.dir/all
 .PHONY : all
 
 # The main recursive "codegen" target.
 codegen: CMakeFiles/tool.dir/codegen
+codegen: CMakeFiles/course_compiler.dir/codegen
 .PHONY : codegen
 
 # The main recursive "preinstall" target.
@@ -104,6 +106,7 @@ clean: CMakeFiles/ContinuousCoverage.dir/clean
 clean: CMakeFiles/ContinuousMemCheck.dir/clean
 clean: CMakeFiles/ContinuousSubmit.dir/clean
 clean: CMakeFiles/tool.dir/clean
+clean: CMakeFiles/course_compiler.dir/clean
 .PHONY : clean
 
 #=============================================================================
@@ -1009,7 +1012,7 @@ CMakeFiles/ContinuousSubmit.dir/clean:
 CMakeFiles/tool.dir/all:
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/tool.dir/build.make CMakeFiles/tool.dir/depend
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/tool.dir/build.make CMakeFiles/tool.dir/build
-	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --progress-dir=/mnt/j/object/w/tool/build/CMakeFiles --progress-num=1,2 "Built target tool"
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --progress-dir=/mnt/j/object/w/tool/build/CMakeFiles --progress-num=3,4 "Built target tool"
 .PHONY : CMakeFiles/tool.dir/all
 
 # Build rule for subdir invocation for target.
@@ -1026,13 +1029,45 @@ tool: CMakeFiles/tool.dir/rule
 # codegen rule for target.
 CMakeFiles/tool.dir/codegen:
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/tool.dir/build.make CMakeFiles/tool.dir/codegen
-	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --progress-dir=/mnt/j/object/w/tool/build/CMakeFiles --progress-num=1,2 "Finished codegen for target tool"
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --progress-dir=/mnt/j/object/w/tool/build/CMakeFiles --progress-num=3,4 "Finished codegen for target tool"
 .PHONY : CMakeFiles/tool.dir/codegen
 
 # clean rule for target.
 CMakeFiles/tool.dir/clean:
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/tool.dir/build.make CMakeFiles/tool.dir/clean
 .PHONY : CMakeFiles/tool.dir/clean
+
+#=============================================================================
+# Target rules for target CMakeFiles/course_compiler.dir
+
+# All Build rule for target.
+CMakeFiles/course_compiler.dir/all:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/course_compiler.dir/build.make CMakeFiles/course_compiler.dir/depend
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/course_compiler.dir/build.make CMakeFiles/course_compiler.dir/build
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --progress-dir=/mnt/j/object/w/tool/build/CMakeFiles --progress-num=1,2 "Built target course_compiler"
+.PHONY : CMakeFiles/course_compiler.dir/all
+
+# Build rule for subdir invocation for target.
+CMakeFiles/course_compiler.dir/rule: cmake_check_build_system
+	$(CMAKE_COMMAND) -E cmake_progress_start /mnt/j/object/w/tool/build/CMakeFiles 2
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/Makefile2 CMakeFiles/course_compiler.dir/all
+	$(CMAKE_COMMAND) -E cmake_progress_start /mnt/j/object/w/tool/build/CMakeFiles 0
+.PHONY : CMakeFiles/course_compiler.dir/rule
+
+# Convenience name for target.
+course_compiler: CMakeFiles/course_compiler.dir/rule
+.PHONY : course_compiler
+
+# codegen rule for target.
+CMakeFiles/course_compiler.dir/codegen:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/course_compiler.dir/build.make CMakeFiles/course_compiler.dir/codegen
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --progress-dir=/mnt/j/object/w/tool/build/CMakeFiles --progress-num=1,2 "Finished codegen for target course_compiler"
+.PHONY : CMakeFiles/course_compiler.dir/codegen
+
+# clean rule for target.
+CMakeFiles/course_compiler.dir/clean:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/course_compiler.dir/build.make CMakeFiles/course_compiler.dir/clean
+.PHONY : CMakeFiles/course_compiler.dir/clean
 
 #=============================================================================
 # Special targets to cleanup operation of make.

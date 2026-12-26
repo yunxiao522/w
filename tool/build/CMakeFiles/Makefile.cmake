@@ -81,4 +81,5 @@ set(CMAKE_DEPEND_INFO_FILES
   "CMakeFiles/ContinuousMemCheck.dir/DependInfo.cmake"
   "CMakeFiles/ContinuousSubmit.dir/DependInfo.cmake"
   "CMakeFiles/tool.dir/DependInfo.cmake"
+  "CMakeFiles/course_compiler.dir/DependInfo.cmake"
   )
