@@ -9,8 +9,58 @@
 | [`arithmetic.logic`](./arithmetic.logic) | 无持久状态的单次四则运算。 |
 | [`course.logic`](./course.logic) | 可编译的固定值流程：关闭计数、计时和计算逻辑，只输出 `value=1`。 |
 | [`state.logic`](./state.logic) | 直接四则运算及持久计量状态流程。 |
+| [`discrete.logic`](./discrete.logic) | 离散的一次直接数据运算流程，复用持久快照并记录每次运行。 |
 | [`arithmetic.state`](./arithmetic.state) | `state.logic` 自动创建和更新的最新状态快照，不保存运行历史。 |
 | `readme.md` | 本目录的行为约定、运行方式和验证说明。 |
+
+## 离散数据运算
+
+[`discrete.logic`](./discrete.logic) 定义一次离散、直接的数据计算运行：一次调用只执行一次
+四则运算，不循环迭代、不执行批量队列、不创建运行历史。这里的“离散”表示数据、过程和
+结果按一次一次的独立运行组织；它不是连续控制、实时调度或硬实时系统。
+
+调用时可完整提供 `left`、`operator` 和 `right`：
+
+```sh
+./tool/build/tool logic/calculation/discrete.logic left=12 'operator=*' right=3
+```
+
+三个输入全部省略时，运行器复用同目录 `arithmetic.state` 中最近保存的输入；只提供其中
+一部分时报告错误，不混合使用部分命令行输入和保存输入。支持的运算符为 `+`、`-`、`*`
+和 `/`；除零、输入无效或结果溢出时报告错误并返回非零状态。
+
+### 运行与计量
+
+每次允许运行时，过程依次执行：
+
+1. 检查完整输入。
+2. 更新运行计量：消耗一次 `count`，累计一次 `calculations`。
+3. 直接执行一次算术计算。
+4. 成功时保存本次输入、运算符、表达式、结果和计时数据；失败时保留计量登记与上次成功结果。
+5. 成功时通过标准输出输出一次直接运行记录。
+
+快照只保存最近一次运行，`run_number` 等于累计计算次数 `calculations`。
+初始 `count=4`；连续运行时每次减一。计量耗尽后，下一次运行开始前恢复为初始值 4，
+并通过 `count_reinitialized=true` 标记本次恢复。恢复后的运行仍只计一次。
+
+成功结果至少包含：
+
+```text
+left=12 operator=* right=3
+calculation_result=36 run_result=36 results=2
+run_status=completed execution_mode=direct run_phase=calculation_completed
+run_number=... count=... count_reinitialized=...
+```
+
+### 数据持久化与边界
+
+`discrete.logic` 的最新快照写入同目录的 `arithmetic.state`。状态更新先写临时文件、
+同步临时文件、原子替换快照并在支持的平台同步父目录。计算失败后，运行登记仍可能已经
+持久化，而计算结果保留上一次成功值。并发运行没有读改写锁，因此不保证并发计量更新不会覆盖。
+
+`count_update_elapsed_ns` 近似计量登记及快照更新耗时；`calculation_elapsed_ns` 只度量算术调用，
+不包含参数解析、状态持久化或进程启动。这些单次耗时仅作观测，不构成实时、硬实时或最坏情况
+执行时间保证。
 
 ## 资产直接计算
 
