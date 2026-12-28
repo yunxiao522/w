@@ -2,6 +2,7 @@
 require_once 'iteration.php';
 require_once 'auto.php';
 require_once 'distributed.php';
+require_once 'w.php';
 
 class frame
 {
@@ -12,17 +13,17 @@ class frame
     /**版本*/
     private int $versions;
     /**分布式 */
-    private distributed $disperse;
+    public distributed $disperse;
     /**自动化 */
     private auto $auto;
     /**版本号文件 */
     private string $versionFile = './version';
-    public function __construct()
+    public function __construct(w $w)
     {
         echo '框架初始化' . PHP_EOL;
         $this->load();
         echo '注册分布式' . PHP_EOL;
-        $this->disperse = new distributed();
+        $this->disperse = new distributed($w->current_distributed_serial);
         /**生成状态 */
         $this->state = 0;
         $this->execute();

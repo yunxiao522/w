@@ -6,6 +6,7 @@ require_once 'branch.php';
 require_once 'tool.php';
 require_once 'frame.php';
 require_once 'thread.php';
+require_once 'workbench.php';
 
 class w
 {
@@ -15,6 +16,7 @@ class w
     /**排除不在监听范围内的目录*/
     private array $exclude_folder = ['../../.git', '../../tool', '../../.github'];
     /**工作区 */
+    private workbench $workbench;
     private array $work_space = [];
     /**分支集 */
     private array $branch = [];
@@ -22,18 +24,25 @@ class w
     private frame $frame;
     /**线程 */
     private thread $thread;
+    /**此运行应用数据 */
+    public array $app = [];
     /**自动化类 */
     private auto $auto;
+    /**此运行分布式编号为0 */
+    public readonly int $current_distributed_serial;
     public function __construct()
     {
         echo 'w语言工程开始' . PHP_EOL;
+        $this->current_distributed_serial = 0;
         $this->init();
     }
     /**初始化函数 */
     private function init()
     {
         /**初始化框架 */
-        $this->frame = new frame();
+        $this->frame = new frame($this);
+        /**处理工作台 */
+        $this->workbench = new workbench();
         /**初始化线程 */
         $this->thread = new thread();
         /**初始自动化 */
@@ -63,15 +72,14 @@ class w
                 $folderName = $fileInfo->getPathname();
                 if (!in_array(preg_replace('#^((?:\.\.?/)*[^/]+).*$#', '$1', str_replace('\\', '/', $folderName)), $this->exclude_folder)) {
                     $folder_inotify_id = (new folder($folderName, $this->fd))->addWatch();
-                    /**处理分支 */
-                    // $this->handleBranch($folder_inotify_id, $folderName);
                     /**添加文件夹监听 */
                     $this->work_space[$folder_inotify_id] = $folderName;
                 }
             }
         }
-        echo '启动工作台' . PHP_EOL;
-        $this->workBench();
+        /**启动工作台 */
+        $this->workbench->start($this, $this->thread, $this->frame);
+        /**执行文件监听 */
         while (true) {
             $events = inotify_read($this->fd);
             if ($events) {
@@ -82,20 +90,13 @@ class w
             }
         }
     }
-    /**处理分支 */
-    private function handleBranch(int $bid, string $folderName)
+
+    /**
+     * 获取工作环境
+     */
+    public function getWorkSpace(): array
     {
-        if (count(explode('/', substr($folderName, strlen($this->work_folder)))) === 1) {
-        } else {
-            (new branch($folderName, 'feature', $this->work_folder))->create();
-        };
-        // $this->branch[$bid] = $folderName;
-    }
-    private function handleThread() {}
-    /**处理工作区域 */
-    private function workBench()
-    {
-        /**初始化框架 */
+        return $this->work_space;
     }
 }
 
