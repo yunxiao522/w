@@ -1,0 +1,59 @@
+input phrases
+aggregate phrases as one group
+output aggregation
+
+aggregation_mode = direct
+aggregation_data = phrases
+aggregation_operator = group
+aggregation_result = aggregation
+data_validation = required
+operation_type = aggregation
+aggregation_group_1_members = 以运行 以在 以进行 直接
+aggregation_group_1_categories = phrase
+aggregation_group_2_members = 运行在直接; 直接运行在运行; 数据运行直接
+aggregation_group_2_categories = data flow process
+aggregation_group_3_members = 运行 计算
+aggregation_group_3_categories = direct_run process direct_aggregation_operation
+aggregation_group_3_run_count = 1
+aggregation_group_3_process_count = 1
+aggregation_group_4_members = 以计算运行; 运行过程算直接
+aggregation_group_4_categories = direct_process
+aggregation_group_4_process_count = 1
+aggregation_group_5_members = 运行数据计算直接
+aggregation_group_5_categories = counting_process
+aggregation_group_5_is_data = false
+aggregation_group_5_process_count = 1
+aggregation_group_6_members = 计算集合
+aggregation_group_6_categories = process data_state counting_aggregation
+aggregation_group_6_data_state_count = 1
+aggregation_group_6_process_count = 1
+aggregation_group_6_counting_aggregation_count = 1
+aggregation_group_7_members = 计算数据
+aggregation_group_7_categories = process_state counting_set direct_counting_aggregation
+aggregation_group_7_process_state_count = 1
+aggregation_group_7_counting_set_count = 1
+aggregation_group_7_direct_count = 1
+aggregation_group_8_members = 数据以在进行直接
+aggregation_group_8_unit = process_or_count_or_run_or_state
+aggregation_group_8_unit_count = 1
+aggregation_group_8_usage_mode = direct_logic
+aggregation_unit = complete_group
+aggregation_count = 9
+execution_mode = direct
+intermediate_storage = disabled
+history = disabled
+
+on_valid_input:
+    treat each configured group as one aggregation
+    classify aggregation_group_2 as data flow and process aggregation
+    classify aggregation_group_3 as one direct run and one process
+    classify aggregation_group_4 as one direct process
+    classify aggregation_group_5 as a counting process, not data
+    classify aggregation_group_6 as one data state, one process, and one counting aggregation
+    classify aggregation_group_7 as one process-state counting set and one direct count
+    classify aggregation_group_8 as one selected process, count, run, or state using direct logic
+    emit all configured aggregations with aggregation_count
+
+on_invalid_input:
+    report an error
+    do not emit a result
