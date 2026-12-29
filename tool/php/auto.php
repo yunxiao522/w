@@ -10,6 +10,7 @@ class auto
     private int $pid = 0;
     public function __construct(thread $thread)
     {
+
         /**加入线程 */
         $this->thread = $thread;
     }
