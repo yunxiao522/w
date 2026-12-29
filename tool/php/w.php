@@ -84,7 +84,6 @@ class w
             $events = inotify_read($this->fd);
             if ($events) {
                 foreach ($events as $event) {
-                    var_dump($event);
                     $this->auto->inject($event['wd'], $this->work_space[$event['wd']], $event['name']);
                 }
             }

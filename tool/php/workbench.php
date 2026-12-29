@@ -25,6 +25,8 @@ class workbench
         $this->thread = $w->getWorkSpace();
         /**初始化执行 */
         $this->initExce($w->app, $frame);
+        /**开始执行 */
+        $this->exec($frame);
         return $this;
     }
     private function initExce(array $data, frame $frame)
@@ -62,8 +64,12 @@ class workbench
             });
         }
     }
-    public function exec()
+    public function exec(frame $frame)
     {
+        echo '工作台运行ing...' . PHP_EOL;
+        echo '启动框架运行' . PHP_EOL;
+        /**框架开始执行 */
+        $frame->run();
         /**启动线程 */
     }
 
