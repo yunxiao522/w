@@ -8,6 +8,8 @@ class thread extends response
 {
     private Runtime $runtime;
     private array $table;
+    /**线程描述 */
+    private string $description;
     /**进程 */
     private $process;
     /**线程 */
@@ -20,13 +22,19 @@ class thread extends response
      * 线程id集合
      */
     private array $tids = [];
+    /**
+     * 集合数据
+     */
+    private array $gather = [];
 
-    public function __construct()
+    public function __construct(string $description)
     {
         parent::__construct();
     }
     public function create(int $id, callable $fun, array $meta): void
     {
+        /**计算得出线程的数据 */
+        $data = $fun();
         /**
          * 加载线程模型,以运行计算来以模型以计算来运行
          */
@@ -42,7 +50,7 @@ class thread extends response
         /**
          * 模型运行模型运行数据以计算
          */
-        $model->complute([], 2, function (array $runtime, array $current) {}, ['a' => 2]);
+        $model->complute($this->gather, 2, function (array $runtime, array $current) use ($data) {}, ['tid' => $id, 'pid' => $id, 'description' => $this->description]);
         /**
          * 模型运行以计算运行数据,产出执行运行
          */
@@ -175,5 +183,14 @@ class thread extends response
          * 最后一个线程id+1
          */
         return empty($this->tids) ?  1 : array_key_last($this->tids) + 1;
+    }
+    /**
+     * 设置集合数据
+     */
+    public function setGather(callable $fun = null)
+    {
+        if (is_callable($fun)) {
+            $this->gather = $fun();
+        }
     }
 }
