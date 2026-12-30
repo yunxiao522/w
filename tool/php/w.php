@@ -24,19 +24,15 @@ class w
     /**框架 */
     private frame $frame;
     /**线程 */
-    private thread $thread;
+    public thread $thread;
+    /**自动化 */
+    public auto $auto;
     /**此运行应用数据 */
     public array $app = [];
-    /**自动化类 */
-    private auto $auto;
     /**此运行分布式编号为0 */
     public readonly int $current_distributed_serial;
     public function __construct()
     {
-        new response();
-
-        var_dump($this->response);
-        die;
         echo 'w语言工程开始' . PHP_EOL;
         $this->current_distributed_serial = 0;
         $this->init();
@@ -44,15 +40,16 @@ class w
     /**初始化函数 */
     private function init()
     {
+        /**初始自动化 */
+        new auto();
         /**初始化框架 */
-        // $this->frame = new frame($this);
+        $this->frame = new frame($this);
         /**处理工作台 */
         $this->workbench = new workbench();
         /**初始化线程 */
         $this->thread = new thread();
-        /**初始自动化 */
-        $this->auto = new auto($this->thread);
-        die;
+        //执行自动化初始化
+        $this->auto->init(function () {}, function () {});
         /**开始监听 */
         $this->watch();
     }

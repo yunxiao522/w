@@ -24,7 +24,7 @@ class frame
         echo '注册分布式' . PHP_EOL;
         $this->disperse = new distributed($w->current_distributed_serial);
         echo '注册框架自动化' . PHP_EOL;
-        $this->auto = new auto(new thread());
+        $this->auto = new auto();
     }
     /**加载 */
     private function load()

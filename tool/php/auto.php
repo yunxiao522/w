@@ -2,17 +2,16 @@
 require_once 'branch.php';
 require_once 'thread.php';
 require_once 'control.php';
-class auto
+require_once 'response.php';
+class auto extends response
 {
     private array $event = [];
-    private thread $thread;
-    private array $class;
-    private int $pid = 0;
-    public function __construct(thread $thread)
-    {
+    private int $mode;
+    private Closure $operation;
 
-        /**加入线程 */
-        $this->thread = $thread;
+    public function __construct()
+    {
+        parent::__construct();
     }
     public function inject(int $tid, string $path, string $file)
     {
@@ -24,8 +23,15 @@ class auto
     /**
      * 初始化
      */
-    public function init()
+    public function init(callable $mode, $operation)
     {
+        /**模型为int类型值 */
+        $this->mode = 1;
+        /**赋值operation */
+        $this->operation = $operation;
+        /**尝试运行 */
+        $this->attempt();
+        /**运行方式 */
         /**运行实时以运行运行来进行产出自动化 */
         /**运行自动化以运行进行初始,以让自动化以进行以运行来进行运行,此为自动初始化,简称给我数据我帮你做以以运行来进行来运行的之歌以运行来进行运行的一个被以自动以运行的一个运行 */
         /**初始化需要以自动以运行来以运行运行自动以运行运行来以运行来运行以自动运行来进行数据 */
@@ -60,5 +66,16 @@ class auto
         /**初始化实现自动化以给予以运行来以运行来以进行运行,自动化运行 */
         /**初始化运行,自动化以运行以进行运行 */
         /**自动化运行 */
+        /**自动化在以运行,运行以在自动化 */
+        /**自动化运行,初始化初始自动化的直接在以运行进行的一个被自动化以运行的一个运行 */
+        /**初始化设定以运行来运行的自动化 */
+        /**初始化配置自动化运行 */
+        /**初始化配自动化运行以运行 */
+        /**初始化配置自动化的运行方式或者自动化的运行 */
+    }
+    public function attempt()
+    {
+        /**运行自响应 */
+        /**运行元响应 */
     }
 }
