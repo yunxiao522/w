@@ -27,11 +27,105 @@ class thread extends response
     }
     public function create(int $id, callable $fun, array $meta): void
     {
+        /**
+         * 加载线程模型,以运行计算来以模型以计算来运行
+         */
         $model = new model();
+        /**
+         * 运行模型以运行来以运行来以计算运行
+         */
+        $model->setId($id);
+        /**
+         * 模型运行模型运行数据以计算
+         */
+        $model->complute();
+        /**
+         * 模型运行以计算运行数据,产出执行运行
+         */
+        $model->exec();
+        /**
+         * 模型以运行以计算以直接以进行直接以进行数据以计算以数据
+         */
+        $model->direct([]);
+        /**
+         * 运行模型以计算以计算以进行,直接以运行实时以计算运行
+         */
+        $model->realtime();
+        /**
+         * 运行数据以进行数据直接以进行直接数据运行以计算运行模型
+         */
         $runtime = new Runtime();
-        $this->table[$id] = $runtime->run(function () {
+        $this->table[$id] = $runtime->run(function () use ($model) {
             sleep(5); // 模拟耗时操作 
             echo "Done";
+            /**
+             * 运行数据以计算以计算运行,数据计算
+             */
+            $model->proceed();
+            /**
+             * 线程运行以运行计算运行数据以被以进行直接响应以计算以数据
+             */
+            $model->respon();
+            /**
+             * 进行数据在以计算运行,数据以计算运行
+             */
+            $model->handle();
+            /**
+             * 计算运行数据实时在以进行直接数据运行
+             */
+            $model->run();
+            /**
+             * 计算运行数据运行运行数据运行计算运行
+             */
+            $model->flow();
+            /**
+             * 运行数据运行计算运行实时运行数据运行以运行运行数据
+             */
+            $model->input();
+            /**
+             * 运行数据计算运行数据计算
+             */
+            $model->selfByMeta();
+            /**
+             * 运行数据运行计算计算运行
+             */
+            $model->course();
+            /**
+             * 计算数据运行数据运行计算
+             */
+            $model->selfByAuto();
+            /**
+             * 计算数据运行计算数据运行
+             */
+            $model->out();
+            /**
+             * 计算数据计算运行
+             */
+            $model->gather();
+            /**
+             * 计算数据计算运行运行数据
+             */
+            $model->operation();
+            /**
+             * 数据计算运行计算运行
+             */
+            $model->selfByDefinition([]);
+            /**
+             * 运行数据运行计算计算运行运行
+             */
+            $model->selfByDirect();
+            /**
+             * 计算运行
+             */
+            $model->feedback();
+            /**
+             * 计算
+             */
+            $model->meta();
+            /**
+             * 实时运行计算运行模型以运行数据运行数据运行计算运行数据
+             */
+            $model->time();
         });
     }
     /**

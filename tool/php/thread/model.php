@@ -49,5 +49,92 @@ class model
     private self_by_auto $self_by_auto;
     private self_by_definition $self_by_definition;
     private self_by_direct $self_by_direct;
+    public int $id;
     public function __construct() {}
+    public function setId(int $id)
+    {
+        $this->id = $id;
+    }
+    public function complute() {}
+    public function data(array $data)
+    {
+        $this->data = new data($data);
+    }
+    public function exec() {}
+    public function direct(array $data)
+    {
+        $direct = new direct($data);
+    }
+    public function realtime()
+    {
+        $realtime = new realtime();
+    }
+    public function proceed()
+    {
+        $proceed = new proceed();
+    }
+    public function respon()
+    {
+        $respon = new respon();
+    }
+    public function handle()
+    {
+        $handle = new handle();
+    }
+    public function run()
+    {
+        $run = new run();
+    }
+    public function flow()
+    {
+        $flow = new flow();
+    }
+    public function input()
+    {
+        $input = new input();
+    }
+    public function selfByMeta()
+    {
+        $self_by_meta = new self_by_meta();
+    }
+    public function course()
+    {
+        $course = new course();
+    }
+    public function selfByAuto()
+    {
+        $self_by_auto = new self_by_auto();
+    }
+    public function out()
+    {
+        $out = new out();
+    }
+    public function gather()
+    {
+        $gather = new gather();
+    }
+    public function operation()
+    {
+        $operation = new operation();
+    }
+    public function selfByDefinition(array $data)
+    {
+        $self_by_definition = new self_by_definition($data);
+    }
+    public function selfByDirect()
+    {
+        $self_by_direct = new self_by_direct();
+    }
+    public function feedback()
+    {
+        $feedback = new feedback();
+    }
+    public function meta()
+    {
+        $meta = new meta();
+    }
+    public function time()
+    {
+        $time = new time();
+    }
 }
