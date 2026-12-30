@@ -55,9 +55,15 @@ class model
     {
         $this->id = $id;
     }
+    /**
+     * 计算
+     */
     public function complute()
     {
         $complute = new complute();
+        $complute->load();
+        $complute->running();
+        $complute->schema();
     }
     public function data(array $data)
     {
