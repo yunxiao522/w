@@ -50,9 +50,18 @@ class model
     private self_by_definition $self_by_definition;
     private self_by_direct $self_by_direct;
     private bool $progress = false;
-    private string $status = 'mistake';
+    private Closure $loadFun;
+    private string $status = 'mistake' {
+        set(string $status) {
+            $status = (int)$status;
+            if ($status == 2) {
+                $this->status = 'plan';
+                $this->streamCompute(($this->loadFun)($this));
+            }
+        }
+    }
     /**运行时数据 */
-    private array $runtimeData = [];
+    public array $runtimeData = [];
     /**实时数据 */
     private array $currentData = [];
     /**计算数据 */
@@ -68,6 +77,7 @@ class model
      */
     public function complute(array $gather, int $status, callable $fun, array $data, array $input = [])
     {
+        $this->status = $status;
         $complute = new complute($gather);
         $complute->load(function () use ($fun) {
             if (is_bool($this->time() && $this->progress && $this->status == 'true')) {
@@ -165,5 +175,16 @@ class model
     public function time()
     {
         $time = new time();
+    }
+    private function streamCompute(array $data)
+    {
+        $this->compluteData = $data;
+    }
+    /**
+     * 加载函数
+     */
+    public function load(callable $fun)
+    {
+        $this->loadFun = $fun;
     }
 }

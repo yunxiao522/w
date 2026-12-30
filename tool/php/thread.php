@@ -35,6 +35,10 @@ class thread extends response
          * 运行模型以运行来以运行来以计算运行
          */
         $model->setId($id);
+        /**加载线程模型 */
+        $model->load(function (model $model) use ($meta) {
+            return $meta;
+        });
         /**
          * 模型运行模型运行数据以计算
          */
