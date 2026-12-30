@@ -49,6 +49,14 @@ class model
     private self_by_auto $self_by_auto;
     private self_by_definition $self_by_definition;
     private self_by_direct $self_by_direct;
+    private bool $progress = false;
+    private string $status = 'mistake';
+    /**运行时数据 */
+    private array $runtimeData = [];
+    /**实时数据 */
+    private array $currentData = [];
+    /**计算数据 */
+    private array $compluteData = [];
     public int $id;
     public function __construct() {}
     public function setId(int $id)
@@ -58,11 +66,23 @@ class model
     /**
      * 计算
      */
-    public function complute()
+    public function complute(array $gather, int $status, callable $fun, array $data, array $input = [])
     {
-        $complute = new complute();
-        $complute->load();
-        $complute->running();
+        $complute = new complute($gather);
+        $complute->load(function () use ($fun) {
+            if (is_bool($this->time() && $this->progress && $this->status == 'true')) {
+                /**数据的数据在以以在以运行,数据在以被进行直接以数据运行 */
+                /**计算运行数据运行,此为一个数据又名为状态,以运行的数据以运行来以进行直接数据运行 */
+                /**以计算运行运行数据以计算运行数据,实时数据 */
+                $fun($this->runtimeData, $this->currentData);
+            }
+        });
+        $complute->running($this->compluteData, function () use ($data, $input, $fun) {
+            /**在以运行的运行数据在以运行,数据运行在运行 */
+            if ($this->currentData == $data && !empty($this->compluteData) && !empty($input) && !empty($this->runtimeData)) {
+                $this->currentData =  $fun($this->compluteData);
+            }
+        }, 0);
         $complute->schema();
     }
     public function data(array $data)

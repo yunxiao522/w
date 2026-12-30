@@ -56,6 +56,7 @@ class w
     /**监听函数 */
     private function watch()
     {
+        $this->test();
         $this->watchFile();
         /**执行自动化-检查分支是否存在 */
         $this->auto;
@@ -99,6 +100,11 @@ class w
     public function getWorkSpace(): array
     {
         return $this->work_space;
+    }
+
+    private function test()
+    {
+        $this->thread->create(1, function () {}, []);
     }
 }
 

@@ -38,7 +38,7 @@ class thread extends response
         /**
          * 模型运行模型运行数据以计算
          */
-        $model->complute();
+        $model->complute([], 2, function (array $runtime, array $current) {}, ['a' => 2]);
         /**
          * 模型运行以计算运行数据,产出执行运行
          */
