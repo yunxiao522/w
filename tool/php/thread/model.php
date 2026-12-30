@@ -55,7 +55,10 @@ class model
     {
         $this->id = $id;
     }
-    public function complute() {}
+    public function complute()
+    {
+        $complute = new complute();
+    }
     public function data(array $data)
     {
         $this->data = new data($data);
